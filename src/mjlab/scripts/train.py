@@ -38,6 +38,8 @@ class TrainConfig:
   wandb_checkpoint_name: str | None = None
   """Optional checkpoint name within the W&B run to load (e.g. 'model_4000.pt')."""
   gpu_ids: list[int] | Literal["all"] | None = field(default_factory=lambda: [0])
+  device: str | None = None
+  """Optional explicit PyTorch device override (e.g. 'mps' or 'cpu' on macOS)."""
 
   @staticmethod
   def from_task(task_id: str) -> "TrainConfig":
@@ -48,7 +50,11 @@ class TrainConfig:
 
 def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
   cuda_visible = os.environ.get("CUDA_VISIBLE_DEVICES", "")
-  if cuda_visible == "":
+  if cfg.device is not None:
+    device = cfg.device
+    seed = cfg.agent.seed
+    rank = 0
+  elif cuda_visible == "":
     device = "cpu"
     seed = cfg.agent.seed
     rank = 0
@@ -190,7 +196,10 @@ def launch_training(task_id: str, args: TrainConfig | None = None):
   log_dir = log_root_path / log_dir_name
 
   # Select GPUs based on CUDA_VISIBLE_DEVICES and user specification.
-  selected_gpus, num_gpus = select_gpus(args.gpu_ids)
+  if args.device is not None and not args.device.startswith("cuda"):
+    selected_gpus, num_gpus = None, 0
+  else:
+    selected_gpus, num_gpus = select_gpus(args.gpu_ids)
 
   # Set environment variables for all modes.
   if selected_gpus is None:

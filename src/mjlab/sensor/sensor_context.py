@@ -55,7 +55,8 @@ class SensorContext:
   ):
     self._model = model
     self._data = data
-    self.wp_device = wp.get_device(device)
+    self._is_mps = device.startswith("mps")
+    self.wp_device = None if self._is_mps else wp.get_device(device)
 
     # Sort camera sensors by camera index for consistent ordering.
     self.camera_sensors = sorted(camera_sensors, key=lambda s: s.camera_idx)
@@ -67,6 +68,11 @@ class SensorContext:
     }
 
     if self.camera_sensors:
+      if self._is_mps:
+        raise NotImplementedError(
+          "CameraSensor RGB/depth rendering requires mjwarp; RayCastSensor runs "
+          "natively on Apple Metal."
+        )
       self._validate_sensor_settings()
 
     self._rgb_unpacked: wp.array | None = None
@@ -77,7 +83,8 @@ class SensorContext:
     self._depth_adr_np: list[int] | None = None
     self._seg_adr_np: list[int] | None = None
     self._disable_precomputed_rays = False
-    self._create_context(mj_model)
+    if not self._is_mps:
+      self._create_context(mj_model)
 
     # Wire up sensors to use this context.
     for sensor in self.camera_sensors:
@@ -108,7 +115,8 @@ class SensorContext:
     """
     if expanded_fields is not None:
       self._disable_precomputed_rays = bool(expanded_fields & _RAY_FIELDS)
-    self._create_context(mj_model)
+    if not self._is_mps:
+      self._create_context(mj_model)
 
   def prepare(self) -> None:
     """Pre-graph: transform rays to world frame."""

@@ -488,7 +488,10 @@ class RayCastSensor(Sensor[RayCastData]):
     self._model = model
     self._mj_model = mj_model
     self._device = device
-    self._wp_device = wp.get_device(device)
+    self._is_mps = device.startswith("mps")
+    self._wp_device = None if self._is_mps else wp.get_device(device)
+    self._mps_ray_dist: torch.Tensor | None = None
+    self._mps_ray_normal: torch.Tensor | None = None
     num_envs = data.nworld
 
     # Normalize frame to tuple.
@@ -525,22 +528,31 @@ class RayCastSensor(Sensor[RayCastData]):
     self._num_rays_per_frame = self._local_offsets.shape[0]
     self._num_rays = self._num_frames * self._num_rays_per_frame
 
-    self._ray_pnt = wp.zeros((num_envs, self._num_rays), dtype=wp.vec3, device=device)
-    self._ray_vec = wp.zeros((num_envs, self._num_rays), dtype=wp.vec3, device=device)
-    self._ray_dist = wp.zeros((num_envs, self._num_rays), dtype=float, device=device)
-    self._ray_geomid = wp.zeros((num_envs, self._num_rays), dtype=int, device=device)
-    self._ray_normal = wp.zeros(
-      (num_envs, self._num_rays), dtype=wp.vec3, device=device
-    )
+    if not self._is_mps:
+      self._ray_pnt = wp.zeros(
+        (num_envs, self._num_rays), dtype=wp.vec3, device=device
+      )
+      self._ray_vec = wp.zeros(
+        (num_envs, self._num_rays), dtype=wp.vec3, device=device
+      )
+      self._ray_dist = wp.zeros(
+        (num_envs, self._num_rays), dtype=float, device=device
+      )
+      self._ray_geomid = wp.zeros(
+        (num_envs, self._num_rays), dtype=int, device=device
+      )
+      self._ray_normal = wp.zeros(
+        (num_envs, self._num_rays), dtype=wp.vec3, device=device
+      )
 
-    # Body exclusion: each frame's body_id repeated N times.
-    if self.cfg.exclude_parent_body:
-      body_excludes: list[int] = []
-      for _, _, body_id in self._frame_infos:
-        body_excludes.extend([body_id] * self._num_rays_per_frame)
-    else:
-      body_excludes = [-1] * self._num_rays
-    self._ray_bodyexclude = wp.array(body_excludes, dtype=int, device=device)
+      # Body exclusion: each frame's body_id repeated N times.
+      if self.cfg.exclude_parent_body:
+        body_excludes: list[int] = []
+        for _, _, body_id in self._frame_infos:
+          body_excludes.extend([body_id] * self._num_rays_per_frame)
+      else:
+        body_excludes = [-1] * self._num_rays
+      self._ray_bodyexclude = wp.array(body_excludes, dtype=int, device=device)
 
     self._geomgroup = _geom_groups_to_vec6(self.cfg.include_geom_groups)
 
@@ -555,7 +567,8 @@ class RayCastSensor(Sensor[RayCastData]):
     self._frame_pos_w = torch.zeros(num_envs, F, 3, device=device)
     self._frame_quat_w = torch.zeros(num_envs, F, 4, device=device)
 
-    assert self._wp_device is not None
+    if not self._is_mps:
+      assert self._wp_device is not None
 
   @property
   def include_geom_groups(self) -> tuple[int, ...] | None:
@@ -734,11 +747,12 @@ class RayCastSensor(Sensor[RayCastData]):
     world_origins_flat = world_origins.reshape(B, F * N, 3)
     world_rays_flat = world_rays.reshape(B, F * N, 3)
 
-    assert self._ray_pnt is not None and self._ray_vec is not None
-    pnt_torch = wp.to_torch(self._ray_pnt).view(B, self._num_rays, 3)
-    vec_torch = wp.to_torch(self._ray_vec).view(B, self._num_rays, 3)
-    pnt_torch.copy_(world_origins_flat)
-    vec_torch.copy_(world_rays_flat)
+    if not self._is_mps:
+      assert self._ray_pnt is not None and self._ray_vec is not None
+      pnt_torch = wp.to_torch(self._ray_pnt).view(B, self._num_rays, 3)
+      vec_torch = wp.to_torch(self._ray_vec).view(B, self._num_rays, 3)
+      pnt_torch.copy_(world_origins_flat)
+      vec_torch.copy_(world_rays_flat)
 
     # Cache for postprocess_rays() and debug_vis().
     self._cached_world_origins = world_origins_flat
@@ -778,9 +792,14 @@ class RayCastSensor(Sensor[RayCastData]):
     B = self._cached_frame_pos.shape[0]
     F = self._num_frames
 
-    assert self._ray_dist is not None and self._ray_normal is not None
-    distances = wp.to_torch(self._ray_dist)
-    normals_w = wp.to_torch(self._ray_normal).view(B, self._num_rays, 3)
+    if self._is_mps:
+      assert self._mps_ray_dist is not None and self._mps_ray_normal is not None
+      distances = self._mps_ray_dist
+      normals_w = self._mps_ray_normal
+    else:
+      assert self._ray_dist is not None and self._ray_normal is not None
+      distances = wp.to_torch(self._ray_dist)
+      normals_w = wp.to_torch(self._ray_normal).view(B, self._num_rays, 3)
     distances.masked_fill_(distances > self.cfg.max_distance, -1.0)
 
     hit_mask = distances >= 0

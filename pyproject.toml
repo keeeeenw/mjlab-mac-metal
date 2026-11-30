@@ -42,17 +42,17 @@ dependencies = [
   "trimesh>=4.8.3",
   "scipy>=1.15",
   "viser>=1.0.27",
-  "mjviser>=0.0.14",
+  "mjviser>=0.0.14,<0.0.17",
   "mediapy>=1.2.6",
   # mediapy 1.2.6 subclasses npt.NDArray at import, which numpy>=2.5 rejects.
   # The upstream fix (google/mediapy#66) is unmerged, so cap numpy until it lands.
   "numpy<2.5",
-  "imageio-ffmpeg",
+  "imageio-ffmpeg<0.8",
   "tensordict",
   "rsl-rl-lib==5.4.0",
   "tensorboard>=2.20.0",
   "onnxscript>=0.5.4",
-  "wandb>=0.22.3",
+  "wandb>=0.22.3,<0.29",
 ]
 
 [project.urls]
@@ -96,6 +96,9 @@ docs = [
 [project.optional-dependencies]
 cu128 = ["torch>=2.7.0"]
 cpu = ["torch>=2.7.0"]
+metal = [
+  "mujoco-mac-metal; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
 
 [tool.uv]
 conflicts = [
@@ -130,6 +133,8 @@ explicit = true
 
 [tool.uv.sources]
 warp-lang = { index = "nvidia", marker = "sys_platform != 'darwin'" }
+# Uncomment or adjust path when resolving `uv sync --extra metal` against a local checkout:
+# mujoco-mac-metal = { path = "../mujoco-mac-metal/metal", editable = true }
 torch = [
   { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
   { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },

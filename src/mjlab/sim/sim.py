@@ -13,6 +13,7 @@ import warp as wp
 
 from mjlab.entity.variants import VARIANT_DEPENDENT_FIELDS, build_variant_model
 from mjlab.managers.event_manager import RecomputeLevel
+from mjlab.sim.metal_sim import MetalSimulationBackend
 from mjlab.sim.randomization import expand_model_fields
 from mjlab.sim.sim_data import TorchArray, WarpBridge
 from mjlab.utils.nan_guard import NanGuard, NanGuardCfg
@@ -173,6 +174,8 @@ class SimulationCfg:
   If None, use the MuJoCo Warp default."""
   ls_parallel: bool | None = None
   """Deprecated and ignored. Parallel linesearch was removed in MuJoCo Warp 3.10."""
+  metal_profile: str | None = None
+  """Optional explicit mujoco_metal profile override when device='mps'."""
   mujoco: MujocoCfg = field(default_factory=MujocoCfg)
   nan_guard: NanGuardCfg = field(default_factory=NanGuardCfg)
 
@@ -230,7 +233,9 @@ class Simulation:
   ):
     self.cfg = cfg
     self.device = device
-    self.wp_device = wp.get_device(self.device)
+    self._is_mps = self.device.startswith("mps")
+    self._metal_backend: MetalSimulationBackend | None = None
+    self.wp_device = None if self._is_mps else wp.get_device(self.device)
     self.num_envs = num_envs
     self._default_model_fields: dict[str, torch.Tensor] = {}
     # Fields whose DR baseline is per-world (DR's `_select_default_values`
@@ -247,6 +252,8 @@ class Simulation:
     self._world_to_variant: dict[str, torch.Tensor] = {}
 
     if spec is not None and variant_info:
+      if self._is_mps:
+        raise NotImplementedError("Per-world mesh variants are not supported on MPS.")
       self._init_with_variants(spec, variant_info)
     elif spec is not None:
       compiled = spec.compile()
@@ -259,11 +266,32 @@ class Simulation:
       raise ValueError("Either model or spec must be provided.")
 
   def _init_with_model(self, model: mujoco.MjModel) -> None:
-    """Standard path: build warp model from compiled MjModel."""
+    """Standard path: build warp or Metal model from compiled MjModel."""
     self._mj_model = model
     self._mj_data = mujoco.MjData(model)
     mujoco.mj_forward(self._mj_model, self._mj_data)
 
+    if self._is_mps:
+      self._metal_backend = MetalSimulationBackend(
+        mj_model=self._mj_model,
+        mj_data=self._mj_data,
+        num_envs=self.num_envs,
+        cfg=self.cfg,
+        device=self.device,
+        profile=self.cfg.metal_profile,
+      )
+      self._model_bridge = self._metal_backend.model_bridge  # type: ignore[assignment]
+      self._data_bridge = self._metal_backend.data_bridge  # type: ignore[assignment]
+      self._sensor_context: SensorContext | None = None
+      self.use_cuda_graph = False
+      self.step_graph = None
+      self.forward_graph = None
+      self.reset_graph = None
+      self.sense_graph = None
+      self.nan_guard = NanGuard(self.cfg.nan_guard, self.num_envs, self._mj_model)
+      return
+
+    assert self.wp_device is not None
     with wp.ScopedDevice(self.wp_device):
       self._wp_model = mjwarp.put_model(self._mj_model)
       self.cfg.apply_wp_opt(self._wp_model.opt)
@@ -440,6 +468,14 @@ class Simulation:
     if invalid_fields:
       raise ValueError(f"Fields not found in model: {invalid_fields}")
 
+    if self._is_mps:
+      assert self._metal_backend is not None
+      self._metal_backend.model_bridge.expand_fields(list(fields))
+      self._expanded_fields.update(fields)
+      if self._sensor_context is not None:
+        self._sensor_context.recreate(self._mj_model, self._expanded_fields)
+      return
+
     expand_model_fields(self._wp_model, self.num_envs, list(fields))
     self._expanded_fields.update(fields)
     self._model_bridge.clear_cache()
@@ -478,11 +514,19 @@ class Simulation:
         qpos0/body_inertia/dof_armature changes, and ``set_const_fixed``
         is the cheapest (covers body_gravcomp changes).
     """
+    if self._is_mps:
+      return
+    assert self.wp_device is not None
     fn = getattr(mjwarp, level.name)
     with wp.ScopedDevice(self.wp_device):
       fn(self._wp_model, self._wp_data)
 
   def forward(self) -> None:
+    if self._is_mps:
+      assert self._metal_backend is not None
+      self._metal_backend.forward()
+      return
+    assert self.wp_device is not None
     with wp.ScopedDevice(self.wp_device):
       if self.use_cuda_graph and self.forward_graph is not None:
         wp.capture_launch(self.forward_graph)
@@ -490,6 +534,12 @@ class Simulation:
         mjwarp.forward(self.wp_model, self.wp_data)
 
   def step(self) -> None:
+    if self._is_mps:
+      assert self._metal_backend is not None
+      with self.nan_guard.watch(self.data):
+        self._metal_backend.step()
+      return
+    assert self.wp_device is not None
     with wp.ScopedDevice(self.wp_device):
       with self.nan_guard.watch(self.data):
         if self.use_cuda_graph and self.step_graph is not None:
@@ -498,6 +548,11 @@ class Simulation:
           mjwarp.step(self.wp_model, self.wp_data)
 
   def reset(self, env_ids: torch.Tensor | None = None) -> None:
+    if self._is_mps:
+      assert self._metal_backend is not None
+      self._metal_backend.reset(env_ids)
+      return
+    assert self.wp_device is not None
     with wp.ScopedDevice(self.wp_device):
       if env_ids is None:
         self._reset_mask.fill_(True)
@@ -517,7 +572,8 @@ class Simulation:
     the new sensor kernels.
     """
     self._sensor_context = ctx
-    self.create_graph()
+    if not self._is_mps:
+      self.create_graph()
 
   def sense(self) -> None:
     """Execute the sense pipeline: prepare -> graph -> finalize.
@@ -532,6 +588,14 @@ class Simulation:
     ctx = self._sensor_context
     ctx.prepare()
 
+    if self._is_mps:
+      assert self._metal_backend is not None
+      for sensor in ctx.raycast_sensors:
+        self._metal_backend.run_raycast_sensor(sensor)
+      ctx.finalize()
+      return
+
+    assert self.wp_device is not None
     with wp.ScopedDevice(self.wp_device):
       if self.use_cuda_graph and self.sense_graph is not None:
         wp.capture_launch(self.sense_graph)
