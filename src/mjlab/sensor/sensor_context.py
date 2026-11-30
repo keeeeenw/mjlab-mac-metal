@@ -18,11 +18,11 @@ if TYPE_CHECKING:
 
 @wp.kernel
 def _unpack_rgb_kernel(
-  packed: wp.array2d(dtype=wp.uint32),  # ty: ignore[invalid-type-form]
-  rgb: wp.array3d(dtype=wp.uint8),  # ty: ignore[invalid-type-form]
+  packed: wp.array2d(dtype=wp.uint32),  # type: ignore[valid-type]
+  rgb: wp.array3d(dtype=wp.uint8),  # type: ignore[valid-type]
 ):
   """Unpack ABGR uint32 pixels into separate R, G, B uint8 channels."""
-  world_idx, pixel_idx = wp.tid()  # ty: ignore[invalid-assignment, not-iterable]
+  world_idx, pixel_idx = wp.tid()  # type: ignore[attr-defined]
   val = packed[world_idx, pixel_idx]
   b = wp.uint8(val & wp.uint32(0xFF))
   g = wp.uint8((val >> wp.uint32(8)) & wp.uint32(0xFF))
@@ -55,7 +55,8 @@ class SensorContext:
   ):
     self._model = model
     self._data = data
-    self.wp_device = wp.get_device(device)
+    self._is_mps = device.startswith("mps")
+    self.wp_device = None if self._is_mps else wp.get_device(device)
 
     # Sort camera sensors by camera index for consistent ordering.
     self.camera_sensors = sorted(camera_sensors, key=lambda s: s.camera_idx)
@@ -67,6 +68,11 @@ class SensorContext:
     }
 
     if self.camera_sensors:
+      if self._is_mps:
+        raise NotImplementedError(
+          "CameraSensor RGB/depth rendering requires mjwarp; RayCastSensor runs "
+          "natively on Apple Metal."
+        )
       self._validate_sensor_settings()
 
     self._rgb_unpacked: wp.array | None = None
@@ -77,7 +83,8 @@ class SensorContext:
     self._depth_adr_np: list[int] | None = None
     self._seg_adr_np: list[int] | None = None
     self._disable_precomputed_rays = False
-    self._create_context(mj_model)
+    if not self._is_mps:
+      self._create_context(mj_model)
 
     # Wire up sensors to use this context.
     for sensor in self.camera_sensors:
@@ -108,7 +115,8 @@ class SensorContext:
     """
     if expanded_fields is not None:
       self._disable_precomputed_rays = bool(expanded_fields & _RAY_FIELDS)
-    self._create_context(mj_model)
+    if not self._is_mps:
+      self._create_context(mj_model)
 
   def prepare(self) -> None:
     """Pre-graph: transform rays to world frame."""
@@ -119,9 +127,6 @@ class SensorContext:
     """Post-graph: compute raycast hit positions."""
     for sensor in self.raycast_sensors:
       sensor.postprocess_rays()
-    # Drop data cached by a pre-sense read so it reflects the new buffers.
-    for sensor in (*self.raycast_sensors, *self.camera_sensors):
-      sensor._invalidate_cache()
 
   def get_rgb(self, cam_idx: int) -> torch.Tensor:
     """Get unpacked RGB data for a camera.
@@ -329,7 +334,6 @@ class SensorContext:
         use_precomputed_rays=not self._disable_precomputed_rays,
         render_seg=render_seg,
         render_skybox=True,
-        background_color=(0.0, 0.0, 0.0, 1.0),
       )
 
     # Cache address arrays from the render context. An adr value of -1 means that data

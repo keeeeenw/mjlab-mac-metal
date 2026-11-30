@@ -16,7 +16,7 @@ from mjlab.rl import MjlabOnPolicyRunner, RslRlVecEnvWrapper
 from mjlab.scripts._cli import maybe_print_top_level_help
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
 from mjlab.tasks.tracking.mdp import MotionCommandCfg
-from mjlab.utils.os import get_checkpoint_path, get_wandb_checkpoint_path
+from mjlab.utils.os import get_wandb_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
@@ -38,7 +38,6 @@ class PlayConfig:
   wandb_checkpoint_name: str | None = None
   """Optional checkpoint name within the W&B run to load (e.g. 'model_4000.pt')."""
   checkpoint_file: str | None = None
-  """Local checkpoint path, or 'latest' for the newest local run's last checkpoint."""
   motion_file: str | None = None
   num_envs: int | None = None
   device: str | None = None
@@ -135,15 +134,10 @@ def run_play(task_id: str, cfg: PlayConfig):
   if TRAINED_MODE:
     log_root_path = (Path(cfg.log_root) / agent_cfg.experiment_name).resolve()
     if cfg.checkpoint_file is not None:
-      if cfg.checkpoint_file == "latest":
-        resume_path = get_checkpoint_path(
-          log_root_path, agent_cfg.load_run, agent_cfg.load_checkpoint
-        )
-      else:
-        resume_path = Path(cfg.checkpoint_file)
+      resume_path = Path(cfg.checkpoint_file)
       if not resume_path.exists():
         raise FileNotFoundError(f"Checkpoint file not found: {resume_path}")
-      print(f"[INFO]: Loading checkpoint: {resume_path}")
+      print(f"[INFO]: Loading checkpoint: {resume_path.name}")
     else:
       if cfg.wandb_run_path is None:
         raise ValueError(
@@ -216,7 +210,7 @@ def run_play(task_id: str, cfg: PlayConfig):
   # Build checkpoint manager for hot-swapping checkpoints in the viewer.
   ckpt_manager: CheckpointManager | None = None
   if TRAINED_MODE and resume_path is not None:
-    _ckpt_runner = runner
+    _ckpt_runner = runner  # pyright: ignore[reportPossiblyUnboundVariable]
 
     def _reload_policy(path: str):
       _ckpt_runner.load(
@@ -254,7 +248,7 @@ def run_play(task_id: str, cfg: PlayConfig):
       api = wandb.Api()
       run_path = str(cfg.wandb_run_path)
       wandb_run = api.run(run_path)
-      _log_root = log_root_path
+      _log_root = log_root_path  # pyright: ignore[reportPossiblyUnboundVariable]
 
       def fetch_available_wandb() -> list[tuple[str, str]]:
         wandb_run.load()

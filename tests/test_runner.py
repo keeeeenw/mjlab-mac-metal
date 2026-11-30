@@ -12,8 +12,6 @@ import pytest
 import torch
 from conftest import get_test_device
 from rsl_rl.models import MLPModel
-from rsl_rl.utils import WandbLogWriter
-from rsl_rl.utils.logger import Logger
 from tensordict import TensorDict
 
 import mjlab.scripts.train as train_mod
@@ -112,6 +110,7 @@ def test_runner_persists_common_step_counter(env, device, monkeypatch):
       wrapped_env, asdict(agent_cfg), log_dir=tmpdir, device=device
     )
     monkeypatch.setattr(runner.logger, "save_model", lambda *args, **kwargs: None)
+    runner.logger.logger_type = "tensorboard"  # Normally set in learn().
 
     wrapped_env.unwrapped.common_step_counter = 12345
     checkpoint_path = str(Path(tmpdir) / "test_checkpoint.pt")
@@ -170,34 +169,6 @@ def test_export_policy_to_onnx(env, device):
     onnx.checker.check_model(str(onnx_path))
 
 
-def test_save_exports_onnx_with_custom_metadata(env, device, monkeypatch):
-  """Subclasses can extend ONNX metadata by overriding get_export_metadata()."""
-
-  class _Runner(MjlabOnPolicyRunner):
-    export_onnx_on_save = True
-
-    def get_export_metadata(self, run_name):
-      metadata = super().get_export_metadata(run_name)
-      metadata["robot_variant"] = "v2"
-      return metadata
-
-  wrapped_env = RslRlVecEnvWrapper(env)
-  agent_cfg = RslRlOnPolicyRunnerCfg(
-    num_steps_per_env=4, max_iterations=10, save_interval=5
-  )
-
-  with tempfile.TemporaryDirectory() as tmpdir:
-    runner = _Runner(wrapped_env, asdict(agent_cfg), log_dir=tmpdir, device=device)
-    monkeypatch.setattr(runner.logger, "save_model", lambda *args, **kwargs: None)
-    runner.save(str(Path(tmpdir) / "model_0.pt"))
-
-    _, _, onnx_path = runner._get_export_paths(str(Path(tmpdir) / "model_0.pt"))
-    props = {p.key: p.value for p in onnx.load(str(onnx_path)).metadata_props}
-    assert props["robot_variant"] == "v2"
-    assert props["run_path"] == Path(tmpdir).name
-    assert "joint_names" in props
-
-
 def _make_actor(obs_dim=8, output_dim=4, obs_normalization=True):
   obs = TensorDict({"actor": torch.zeros(1, obs_dim)})
   obs_groups = {"actor": ["actor"]}
@@ -230,7 +201,7 @@ def test_onnx_export_matches_actor():
   """as_onnx() model produces the same output as the full actor with normalization."""
   actor = _make_actor(obs_normalization=True)
   _train_normalizer(actor)
-  onnx_model = actor.as_onnx()
+  onnx_model = actor.as_onnx(verbose=False)
   onnx_model.eval()
   x = torch.randn(4, actor.obs_dim)
   model_out = _model_output(actor, x)
@@ -242,7 +213,7 @@ def test_onnx_export_matches_actor():
 def test_onnx_export_without_normalization():
   """as_onnx() works when normalization is disabled."""
   actor = _make_actor(obs_normalization=False)
-  onnx_model = actor.as_onnx()
+  onnx_model = actor.as_onnx(verbose=False)
   onnx_model.eval()
   x = torch.randn(4, actor.obs_dim)
   with torch.no_grad():
@@ -256,7 +227,7 @@ def test_onnx_runtime_roundtrip_matches_pytorch():
   ort = pytest.importorskip("onnxruntime")
   actor = _make_actor(obs_normalization=True)
   _train_normalizer(actor)
-  onnx_model = actor.as_onnx()
+  onnx_model = actor.as_onnx(verbose=False)
   onnx_model.eval()
 
   x = torch.randn(4, actor.obs_dim)
@@ -268,8 +239,8 @@ def test_onnx_runtime_roundtrip_matches_pytorch():
       onnx_model,
       (x,),
       str(path),
-      input_names=onnx_model.input_names,
-      output_names=onnx_model.output_names,
+      input_names=onnx_model.input_names,  # pyright: ignore[reportArgumentType]
+      output_names=onnx_model.output_names,  # pyright: ignore[reportArgumentType]
       opset_version=18,
       dynamo=False,
     )
@@ -336,7 +307,7 @@ def test_cnn_onnx_export_matches_actor():
   actor = _make_cnn_actor(obs_normalization=True)
   _train_cnn_normalizer(actor)
 
-  onnx_model = actor.as_onnx()
+  onnx_model = actor.as_onnx(verbose=False)
   onnx_model.eval()
 
   x_1d = torch.randn(4, _OBS_DIM_1D)
@@ -352,7 +323,7 @@ def test_cnn_onnx_export_matches_actor():
 def test_cnn_onnx_export_to_file():
   """SpatialSoftmaxCNNModel exports to a valid ONNX file."""
   actor = _make_cnn_actor(obs_normalization=False)
-  onnx_model = actor.as_onnx()
+  onnx_model = actor.as_onnx(verbose=False)
   onnx_model.to("cpu")
   onnx_model.eval()
 
@@ -360,12 +331,12 @@ def test_cnn_onnx_export_to_file():
     onnx_path = Path(tmpdir) / "cnn_policy.onnx"
     torch.onnx.export(
       onnx_model,
-      onnx_model.get_dummy_inputs(),
+      onnx_model.get_dummy_inputs(),  # pyright: ignore[reportCallIssue]
       str(onnx_path),
       export_params=True,
       opset_version=18,
-      input_names=onnx_model.input_names,
-      output_names=onnx_model.output_names,
+      input_names=onnx_model.input_names,  # pyright: ignore[reportArgumentType]
+      output_names=onnx_model.output_names,  # pyright: ignore[reportArgumentType]
       dynamic_axes={},
       dynamo=False,
     )
@@ -380,7 +351,7 @@ def test_cnn_onnx_runtime_roundtrip_matches_pytorch():
   actor = _make_cnn_actor(obs_normalization=True)
   _train_cnn_normalizer(actor)
 
-  onnx_model = actor.as_onnx()
+  onnx_model = actor.as_onnx(verbose=False)
   onnx_model.eval()
 
   x_1d = torch.randn(4, _OBS_DIM_1D)
@@ -393,8 +364,8 @@ def test_cnn_onnx_runtime_roundtrip_matches_pytorch():
       onnx_model,
       (x_1d, x_2d),
       str(path),
-      input_names=onnx_model.input_names,
-      output_names=onnx_model.output_names,
+      input_names=onnx_model.input_names,  # pyright: ignore[reportArgumentType]
+      output_names=onnx_model.output_names,  # pyright: ignore[reportArgumentType]
       opset_version=18,
       dynamo=False,
     )
@@ -554,97 +525,57 @@ def test_onnx_motion_model_clamps_out_of_bounds_time_step():
 
 
 @pytest.mark.parametrize(
-  ("logger", "expected"),
-  [
-    ("tensorboard", "tensorboard"),
-    ("wandb", {"class_name": "WandbLogWriter", "project_name": "mjlab"}),
-    ("my_pkg.writers:MyLogWriter", {"class_name": "my_pkg.writers:MyLogWriter"}),
-  ],
-)
-def test_runner_converts_logger_cfg(env, device, logger, expected):
-  agent_cfg = asdict(RslRlOnPolicyRunnerCfg(logger=logger))
-  runner = MjlabOnPolicyRunner(RslRlVecEnvWrapper(env), agent_cfg, device=device)
-  assert runner.cfg["logger"] == expected
-
-
-def _make_logger_mock(is_wandb: bool) -> MagicMock:
-  """Mock an rsl-rl Logger, specced off a real (cheap, inert) instance.
-
-  Speccing off an instance rather than the class keeps the instance attributes,
-  so an attribute rsl-rl renames or drops fails the test instead of silently
-  resolving to a truthy mock.
-  """
-  logger = Logger(
-    log_dir=None,
-    cfg={"algorithm": {}},
-    env_cfg={},
-    num_envs=1,
-    is_distributed=False,
-    gpu_world_size=1,
-    gpu_global_rank=0,
-    device="cpu",
-  )
-  mock = MagicMock(spec=logger)
-  mock.writer = MagicMock(spec=WandbLogWriter) if is_wandb else MagicMock()
-  return mock
-
-
-@pytest.mark.parametrize(
   ("runner_module", "runner_class"),
   [
     ("mjlab.tasks.velocity.rl.runner", "VelocityOnPolicyRunner"),
     ("mjlab.tasks.manipulation.rl.runner", "ManipulationOnPolicyRunner"),
-    ("mjlab.tasks.tracking.rl.runner", "MotionTrackingOnPolicyRunner"),
   ],
 )
-def test_task_runners_export_onnx_on_save(runner_module, runner_class):
+@pytest.mark.parametrize("logger_type", ["wandb", "WandbLogWriter"])
+def test_task_runner_uploads_onnx_for_wandb_logger_types(
+  runner_module, runner_class, logger_type, monkeypatch, tmp_path
+):
+  """ONNX upload supports both legacy and current RSL-RL W&B logger names."""
   import importlib
 
-  runner_cls = getattr(importlib.import_module(runner_module), runner_class)
-  assert runner_cls.export_onnx_on_save
-
-
-@pytest.mark.parametrize("upload_model", [True, False])
-def test_onnx_export_uploads_through_logger(upload_model, monkeypatch, tmp_path):
-  """ONNX goes through Logger.save_model, named after the log directory."""
-  import mjlab.rl.runner as runner_mod
-
-  runner = MjlabOnPolicyRunner.__new__(MjlabOnPolicyRunner)
-  runner.cfg = {"upload_model": upload_model}
-  runner.current_learning_iteration = 100
-  runner.logger = _make_logger_mock(is_wandb=False)
+  runner_mod = importlib.import_module(runner_module)
+  runner_cls = getattr(runner_mod, runner_class)
+  runner = runner_cls.__new__(runner_cls)
+  runner.cfg = {"upload_model": True}
+  runner.logger = MagicMock()
+  runner.logger.logger_type = logger_type
   runner.env = MagicMock()
   runner.export_policy_to_onnx = MagicMock()
+
+  monkeypatch.setattr(MjlabOnPolicyRunner, "save", lambda *a, **kw: None)
+  monkeypatch.setattr(runner_mod, "get_base_metadata", lambda *a: {})
+  monkeypatch.setattr(runner_mod, "attach_metadata_to_onnx", lambda *a: None)
 
   checkpoint = tmp_path / "run-dir" / "model_100.pt"
   checkpoint.parent.mkdir()
   checkpoint.touch()
   onnx_path = checkpoint.parent / f"{checkpoint.parent.name}.onnx"
-  runner.logger.log_dir = str(checkpoint.parent)
 
-  get_base_metadata = MagicMock(return_value={})
-  monkeypatch.setattr(runner_mod, "get_base_metadata", get_base_metadata)
-  monkeypatch.setattr(runner_mod, "attach_metadata_to_onnx", lambda *a: None)
+  mock_run = MagicMock()
+  mock_run.name = "test-run"
+  with patch.object(runner_mod, "wandb") as mock_wandb:
+    mock_wandb.run = mock_run
+    runner.save(str(checkpoint))
 
-  runner._export_onnx_with_metadata(str(checkpoint))
-
-  get_base_metadata.assert_called_once_with(runner.env.unwrapped, "run-dir")
-  if upload_model:
-    runner.logger.save_model.assert_called_once_with(str(onnx_path), 100)
-  else:
-    runner.logger.save_model.assert_not_called()
+  mock_wandb.save.assert_called_once_with(
+    str(onnx_path), base_path=str(checkpoint.parent)
+  )
 
 
-def _make_tracking_runner_shell(registry_name, is_wandb, upload_model=True):
+def _make_tracking_runner_shell(registry_name, logger_type, upload_model=True):
   """Build a MotionTrackingOnPolicyRunner with all heavy parts mocked out."""
   from mjlab.tasks.tracking.rl.runner import MotionTrackingOnPolicyRunner
 
   runner = MotionTrackingOnPolicyRunner.__new__(MotionTrackingOnPolicyRunner)
   runner.registry_name = registry_name
   runner.cfg = {"upload_model": upload_model}
-  runner.current_learning_iteration = 100
-  runner.logger = _make_logger_mock(is_wandb)
-  runner.logger.log_dir = None
+  runner.logger = MagicMock()
+  runner.logger.logger_type = logger_type
 
   mock_motion_term = MagicMock()
   mock_motion_term.cfg.anchor_body_name = "pelvis"
@@ -654,14 +585,30 @@ def _make_tracking_runner_shell(registry_name, is_wandb, upload_model=True):
   return runner
 
 
-def test_tracking_runner_registers_artifact_for_wandb_logger(monkeypatch, tmp_path):
-  """use_artifact is called when the logger's writer is a WandbLogWriter."""
+@pytest.mark.parametrize("logger_type", ["wandb", "WandbLogWriter"])
+def test_tracking_runner_registers_artifact_for_wandb_logger_types(
+  logger_type, monkeypatch, tmp_path
+):
+  """use_artifact is called for both legacy 'wandb' and current 'WandbLogWriter' logger types.
+
+  Regression test: rsl-rl-lib 5.4 renamed the WandB logger type from 'wandb'
+  to 'WandbLogWriter'. If only 'wandb' is checked, use_artifact is silently
+  skipped and the nightly report fails with 'No motion artifact found in the run.'
+  """
   from mjlab.rl.runner import MjlabOnPolicyRunner
   from mjlab.tasks.tracking.rl import runner as runner_mod
 
-  runner = _make_tracking_runner_shell("org/motions/motion:latest", is_wandb=True)
+  runner = _make_tracking_runner_shell("org/motions/motion:latest", logger_type)
 
   monkeypatch.setattr(MjlabOnPolicyRunner, "save", lambda *a, **kw: None)
+  monkeypatch.setattr(runner_mod, "get_base_metadata", lambda *a: {})
+  monkeypatch.setattr(runner_mod, "attach_metadata_to_onnx", lambda *a: None)
+  monkeypatch.setattr(
+    runner.env.unwrapped.__class__,
+    "export_policy_to_onnx",
+    lambda *a, **kw: None,
+    raising=False,
+  )
 
   checkpoint = tmp_path / "run-dir" / "model_100.pt"
   checkpoint.parent.mkdir()
@@ -685,9 +632,11 @@ def test_tracking_runner_does_not_register_artifact_for_tensorboard(
   from mjlab.rl.runner import MjlabOnPolicyRunner
   from mjlab.tasks.tracking.rl import runner as runner_mod
 
-  runner = _make_tracking_runner_shell("org/motions/motion:latest", is_wandb=False)
+  runner = _make_tracking_runner_shell("org/motions/motion:latest", "tensorboard")
 
   monkeypatch.setattr(MjlabOnPolicyRunner, "save", lambda *a, **kw: None)
+  monkeypatch.setattr(runner_mod, "get_base_metadata", lambda *a: {})
+  monkeypatch.setattr(runner_mod, "attach_metadata_to_onnx", lambda *a: None)
 
   checkpoint = tmp_path / "run-dir" / "model_100.pt"
   checkpoint.parent.mkdir()

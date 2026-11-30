@@ -288,14 +288,7 @@ class BaseViewer(ABC):
       with torch.no_grad():
         obs = self.env.get_observations()
         actions = self.policy(obs)
-        result = self.env.step(actions)
-        dones = result[2]
-        # Gymnasium-style envs report truncations separately.
-        if len(result) == 5:
-          dones = dones | result[3]
-        reset_fn = getattr(self.policy, "reset", None)
-        if reset_fn is not None:
-          reset_fn(dones)
+        self.env.step(actions)
         self._step_count += 1
         self._stats_steps += 1
         return True

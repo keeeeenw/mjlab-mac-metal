@@ -121,7 +121,6 @@ class MotionCommand(CommandTerm):
 
     self._ghost_model = None
     self._ghost_color = np.array(cfg.viz.ghost_color, dtype=np.float32)
-    self._pending_forward = False
 
   @property
   def command(self) -> torch.Tensor:
@@ -211,11 +210,6 @@ class MotionCommand(CommandTerm):
   @property
   def robot_anchor_ang_vel_w(self) -> torch.Tensor:
     return self.robot.data.body_link_ang_vel_w[:, self.robot_anchor_body_index]
-
-  @property
-  def yaw_offset_quat_w(self) -> torch.Tensor:
-    """Yaw offset from the reference anchor to the robot anchor."""
-    return yaw_quat(quat_mul(self.robot_anchor_quat_w, quat_inv(self.anchor_quat_w)))
 
   def _update_metrics(self):
     self.metrics["error_anchor_pos"] = torch.norm(
@@ -367,7 +361,7 @@ class MotionCommand(CommandTerm):
       lower=self.cfg.joint_position_range[0],
       upper=self.cfg.joint_position_range[1],
       size=joint_pos.shape,
-      device=joint_pos.device,
+      device=joint_pos.device,  # type: ignore
     )
 
     self._write_reference_state_to_sim(
@@ -379,7 +373,6 @@ class MotionCommand(CommandTerm):
       joint_pos,
       joint_vel,
     )
-    self._pending_forward = True
 
   def update_relative_body_poses(self) -> None:
     """Recompute ``body_pos_relative_w`` and ``body_quat_relative_w``.
@@ -387,49 +380,43 @@ class MotionCommand(CommandTerm):
     Called after ``reset_to_frame`` so that termination checks that
     compare relative body positions see the correct state.
     """
-    delta_pos_w = self.robot_anchor_pos_w.clone()
-    delta_pos_w[:, 2] = self.anchor_pos_w[:, 2]
-    yaw = self.yaw_offset_quat_w[:, None].expand(-1, len(self.cfg.body_names), -1)
-    self.body_quat_relative_w = quat_mul(yaw, self.body_quat_w)
-    self.body_pos_relative_w = delta_pos_w[:, None] + quat_apply(
-      yaw, self.body_pos_w - self.anchor_pos_w[:, None]
+    anchor_pos_w_repeat = self.anchor_pos_w[:, None, :].repeat(
+      1, len(self.cfg.body_names), 1
+    )
+    anchor_quat_w_repeat = self.anchor_quat_w[:, None, :].repeat(
+      1, len(self.cfg.body_names), 1
+    )
+    robot_anchor_pos_w_repeat = self.robot_anchor_pos_w[:, None, :].repeat(
+      1, len(self.cfg.body_names), 1
+    )
+    robot_anchor_quat_w_repeat = self.robot_anchor_quat_w[:, None, :].repeat(
+      1, len(self.cfg.body_names), 1
     )
 
-  def to_robot_heading(self, vec_w: torch.Tensor) -> torch.Tensor:
-    """Rotate reference body vectors by the yaw offset between the anchors."""
-    yaw = self.yaw_offset_quat_w[:, None].expand(-1, vec_w.shape[1], -1)
-    return quat_apply(yaw, vec_w)
+    delta_pos_w = robot_anchor_pos_w_repeat
+    delta_pos_w[..., 2] = anchor_pos_w_repeat[..., 2]
+    delta_ori_w = yaw_quat(
+      quat_mul(robot_anchor_quat_w_repeat, quat_inv(anchor_quat_w_repeat))
+    )
 
-  def reset(self, env_ids: torch.Tensor | slice | None) -> dict[str, float]:
-    extras = super().reset(env_ids)
-    # Reset-path resamples are followed by the env's own forward(); only
-    # compute-path resamples (wraparound or timer expiry) need our refresh.
-    self._pending_forward = False
-    return extras
+    self.body_quat_relative_w = quat_mul(delta_ori_w, self.body_quat_w)
+    self.body_pos_relative_w = delta_pos_w + quat_apply(
+      delta_ori_w, self.body_pos_w - anchor_pos_w_repeat
+    )
 
-  def _update_command(self, env_ids: torch.Tensor | None = None):
-    if env_ids is None:
-      self.time_steps += 1
-    else:
-      self.time_steps[env_ids] += 1
-    wrap_ids = torch.where(self.time_steps >= self.motion.time_step_total)[0]
-    if wrap_ids.numel() > 0:
-      self._resample_command(wrap_ids)
-
-    # _resample_command writes qpos/qvel but does not refresh derived
-    # quantities; forward() so update_relative_body_poses reads the
-    # post-teleport robot anchor instead of the stale pre-resample pose.
-    # Covers both the wraparound above and a timer-expiry resample that ran
-    # in compute before this call.
-    if self._pending_forward:
-      self._pending_forward = False
+  def _update_command(self):
+    self.time_steps += 1
+    env_ids = torch.where(self.time_steps >= self.motion.time_step_total)[0]
+    if env_ids.numel() > 0:
+      self._resample_command(env_ids)
+      # _resample_command writes qpos/qvel but does not refresh derived
+      # quantities; forward() so update_relative_body_poses reads the
+      # post-teleport robot anchor instead of the stale pre-resample pose.
       self._env.sim.forward()
 
     self.update_relative_body_poses()
 
-    # Fold failure counts into the EMA only on the per-step update so
-    # manual resets do not decay it faster.
-    if env_ids is None and self.cfg.sampling_mode == "adaptive":
+    if self.cfg.sampling_mode == "adaptive":
       self.bin_failed_count = (
         self.cfg.adaptive_alpha * self._current_bin_failed
         + (1 - self.cfg.adaptive_alpha) * self.bin_failed_count
@@ -574,9 +561,6 @@ class MotionCommand(CommandTerm):
       return False
     frame = int(self._scrubber_handles[0].value)
     self.reset_to_frame(env_ids, frame)
-    # reset_to_frame writes qpos/qvel; forward so update_relative_body_poses
-    # reads the scrubbed pose instead of the stale pre-scrub kinematics.
-    self._env.sim.forward()
     self.update_relative_body_poses()
     return True
 

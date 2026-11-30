@@ -1,5 +1,3 @@
-from typing import Literal
-
 from mjlab.rl import (
   RslRlModelCfg,
   RslRlOnPolicyRunnerCfg,
@@ -58,9 +56,7 @@ def yam_lift_cube_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
   )
 
 
-def yam_lift_cube_vision_ppo_runner_cfg(
-  cam_type: Literal["rgb", "depth"],
-) -> RslRlOnPolicyRunnerCfg:
+def yam_lift_cube_vision_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
   cnn_cfg = _VISION_CNN_CFG
   class_name = _VISION_MODEL_CLS
   return RslRlOnPolicyRunnerCfg(
@@ -97,7 +93,7 @@ def yam_lift_cube_vision_ppo_runner_cfg(
       desired_kl=0.01,
       max_grad_norm=1.0,
     ),
-    experiment_name=f"yam_lift_cube_{cam_type}",
+    experiment_name="yam_lift_cube_vision",
     save_interval=100,
     num_steps_per_env=24,
     max_iterations=3_000,

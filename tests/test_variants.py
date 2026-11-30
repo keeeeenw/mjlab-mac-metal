@@ -20,7 +20,6 @@ from mjlab.entity.variants import (
   allocate_worlds,
   build_variant_model,
 )
-from mjlab.sim.sim import Simulation, SimulationCfg
 from mjlab.viewer.model_sync import (
   disable_model_sameframe_shortcuts,
   sync_model_fields,
@@ -455,7 +454,7 @@ def _spec_with_primitive(primitive_role: str = "collision") -> mujoco.MjSpec:
 def _spec_with_diagonal_inertia() -> mujoco.MjSpec:
   spec = _simple_sphere_spec()
   body = list(spec.worldbody.bodies)[0]
-  body.explicitinertial = True
+  body.explicitinertial = 1
   body.mass = 1.0
   body.ipos = np.array([0.0, 0.0, 0.0])
   body.inertia = np.array([0.001, 0.001, 0.001])
@@ -466,7 +465,7 @@ def _spec_with_diagonal_inertia() -> mujoco.MjSpec:
 def _spec_with_fullinertia() -> mujoco.MjSpec:
   spec = _simple_sphere_spec()
   body = list(spec.worldbody.bodies)[0]
-  body.explicitinertial = True
+  body.explicitinertial = 1
   body.mass = 1.0
   body.ipos = np.array([0.0, 0.0, 0.0])
   body.fullinertia = np.array([0.001, 0.001, 0.001, 0.0, 0.0, 0.0])
@@ -1226,7 +1225,7 @@ def test_select_default_values_uses_per_world_variant_defaults():
       mesh.make_sphere(subdivision=1)
     body = spec.worldbody.add_body(name="prop")
     body.add_freejoint()
-    body.explicitinertial = True
+    body.explicitinertial = 1
     body.mass = mass
     body.ipos[:] = (0.0, 0.0, 0.0)
     body.inertia[:] = inertia
@@ -1543,7 +1542,7 @@ def _explicit_mass_variant(
     mesh.make_sphere(subdivision=1)
   body = spec.worldbody.add_body(name="prop")
   body.add_freejoint()
-  body.explicitinertial = True
+  body.explicitinertial = 1
   body.mass = mass
   body.ipos[:] = (0.0, 0.0, 0.0)
   body.inertia[:] = (1e-4, 1e-4, 1e-4)
@@ -1743,15 +1742,6 @@ def test_sameframe_fix_makes_host_forward_match_variant():
   disable_model_sameframe_shortcuts(base_model)
   mujoco.mj_forward(base_model, base_data)
   np.testing.assert_allclose(base_data.geom_xpos, cone_data.geom_xpos, atol=1e-6)
-
-
-def test_sync_model_fields_skips_empty_fields():
-  """Expanded camera fields of a model without cameras do not break viewer sync."""
-  model = _simple_sphere_spec().compile()
-  assert model.ncam == 0
-  sim = Simulation(num_envs=2, cfg=SimulationCfg(), model=model, device="cpu")
-  sim.expand_model_fields(("cam_pos0", "cam_mat0"))
-  sync_model_fields(model, sim.model, {"cam_pos0", "cam_mat0"}, env_idx=1)
 
 
 def test_sync_model_fields_copies_only_requested_env_fields():

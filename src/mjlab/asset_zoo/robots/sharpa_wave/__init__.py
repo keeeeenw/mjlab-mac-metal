@@ -1,1 +1,0 @@
-"""Sharpa Wave dexterous hand."""

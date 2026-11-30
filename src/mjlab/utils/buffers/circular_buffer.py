@@ -155,7 +155,7 @@ class CircularBuffer:
 
   @property
   def is_initialized(self) -> bool:
-    """Check if storage has been initialized by append or backfill."""
+    """Check if the buffer has been initialized with at least one append."""
     return self._buffer is not None
 
   @property
@@ -186,29 +186,6 @@ class CircularBuffer:
     self._num_pushes[ids] = 0
     if self._buffer is not None:
       self._buffer[:, ids] = 0.0
-
-  def backfill(self, data: torch.Tensor, batch_ids: torch.Tensor) -> None:
-    """Fill the given rows' entire history with one frame, without advancing time.
-
-    Unlike append, the global pointer does not move and other rows are
-    untouched. Used after a partial reset: the reset rows get their first
-    post-reset frame in every slot (the same backfill their next append would
-    apply) while the remaining rows keep their history intact.
-    On first use, allocate zero-filled storage for the untouched rows.
-
-    Args:
-      data: Tensor of shape (batch_size, ...); only rows at batch_ids are read.
-      batch_ids: Batch indices to backfill.
-    """
-    if data.shape[0] != self._batch_size:
-      raise ValueError(f"Expected batch size {self._batch_size}, got {data.shape[0]}")
-    data = data.to(self._device)
-    if self._buffer is None:
-      self._buffer = torch.zeros(
-        (self._max_len, *data.shape), dtype=data.dtype, device=self._device
-      )
-    self._buffer[:, batch_ids] = data[batch_ids].unsqueeze(0)
-    self._num_pushes[batch_ids] = 1
 
   def append(self, data: torch.Tensor) -> None:
     """Append a new frame for all batch elements.
@@ -258,12 +235,8 @@ class CircularBuffer:
     if key.numel() != self._batch_size:
       raise ValueError(f"Expected {self._batch_size} lags, got {key.numel()}")
 
-    # Clamp to the oldest retained frame: without the max_len bound, a lag
-    # beyond the buffer length would wrap around to a newer frame once
-    # num_pushes exceeds max_len.
     pushes = self._num_pushes.clamp_min(1)
-    max_lag = torch.minimum(pushes, self._max_len_tensor) - 1
-    valid = torch.minimum(key, max_lag).clamp_min(0)
+    valid = torch.minimum(key, pushes - 1).clamp_min(0)
 
     idx = torch.remainder(self._pointer - valid, self._max_len)
     return self._buffer[idx, self._all_indices]

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
 
 import torch
 
@@ -53,7 +52,7 @@ class TerrainHeightSensor(RayCastSensor):
   @property
   def data(self) -> TerrainHeightData:
     """Raycast data with per-frame terrain clearance heights."""
-    return cast(TerrainHeightData, super().data)
+    return super().data  # type: ignore[return-value]
 
   def _compute_data(self) -> TerrainHeightData:
     raw = super()._compute_data()

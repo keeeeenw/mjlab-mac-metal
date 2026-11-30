@@ -1,141 +1,84 @@
 ![Project banner](https://raw.githubusercontent.com/mujocolab/mjlab/main/docs/source/_static/mjlab-banner.jpg)
 
-# mjlab
+# mjlab-mac-metal
 
-[![GitHub Actions](https://img.shields.io/github/actions/workflow/status/mujocolab/mjlab/ci.yml?branch=main)](https://github.com/mujocolab/mjlab/actions/workflows/ci.yml?query=branch%3Amain)
-[![Documentation](https://github.com/mujocolab/mjlab/actions/workflows/docs.yml/badge.svg)](https://mujocolab.github.io/mjlab/)
-[![License](https://img.shields.io/github/license/mujocolab/mjlab)](https://github.com/mujocolab/mjlab/blob/main/LICENSE)
-[![MuJoCo Warp](https://img.shields.io/badge/MuJoCo_Warp-4.0.1-blue)](https://github.com/google-deepmind/mujoco_warp/releases/tag/v4.0.1)
-[![Nightly Benchmarks](https://img.shields.io/badge/Nightly-Benchmarks-blue)](https://mujocolab.github.io/mjlab/nightly/)
-[![PyPI](https://img.shields.io/pypi/v/mjlab)](https://pypi.org/project/mjlab/)
-[![PyPI downloads](https://img.shields.io/pypi/dm/mjlab?color=blue)](https://pypistats.org/packages/mjlab)
+Apple Silicon Metal port of **[mujocolab/mjlab](https://github.com/mujocolab/mjlab)** (`v1.5.3` / MuJoCo `3.10.0`), powered by **[mujoco-mac-metal](https://github.com/keeeeenw/mujoco-mac-metal)**.
 
-mjlab combines [Isaac Lab](https://github.com/isaac-sim/IsaacLab)'s manager-based API with [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp), a GPU-accelerated version of [MuJoCo](https://github.com/google-deepmind/mujoco).
-The framework provides composable building blocks for environment design,
-with minimal dependencies and direct access to native MuJoCo data structures.
+Upstream `mjlab` requires an NVIDIA CUDA GPU for GPU simulation and training, supporting macOS on CPU only. This fork adds a native **Apple Metal (`--device mps`)** backend (`MetalSimulation` + `MetalRayQueries`) so full `ManagerBasedRlEnv` rollouts, raycast/contact sensors, and `RSL-RL` PPO training run end-to-end on Apple Silicon GPUs with `PYTORCH_ENABLE_MPS_FALLBACK=0`.
 
-## Getting Started
+---
 
-mjlab requires an NVIDIA GPU for training. macOS is supported for evaluation only.
+## Quickstart (macOS Apple Silicon)
 
-**Try it now:**
-
-Run the demo (no installation needed):
+1. Clone this repository alongside [`mujoco-mac-metal`](https://github.com/keeeeenw/mujoco-mac-metal) and install into a Python `3.12` environment (`mujoco==3.10.0`, `torch==2.9.1`):
 
 ```bash
-uvx --from mjlab --refresh demo
+git clone https://github.com/keeeeenw/mujoco-mac-metal.git
+git clone https://github.com/keeeeenw/mjlab-mac-metal.git
+cd mjlab-mac-metal
+
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e . -e ../mujoco-mac-metal/metal pytest
+PYTORCH_ENABLE_MPS_FALLBACK=0 .venv/bin/mujoco-metal doctor --gpu
 ```
 
-Or try in [Google Colab](https://colab.research.google.com/github/mujocolab/mjlab/blob/main/notebooks/demo.ipynb) (no local setup required).
-
-**Install from source:**
+2. Run policy evaluation, PPO training, parity tests, or the A/B benchmark on Apple Metal:
 
 ```bash
-git clone https://github.com/mujocolab/mjlab.git && cd mjlab
-uv run demo
+# Sanity-check an environment on Metal with dummy actions
+PYTORCH_ENABLE_MPS_FALLBACK=0 .venv/bin/play Mjlab-Cartpole-Swingup --device mps --agent random --num-envs 64
+
+# Train PPO end-to-end on Apple Metal (MPS)
+PYTORCH_ENABLE_MPS_FALLBACK=0 .venv/bin/train Mjlab-Cartpole-Swingup --device mps --env.scene.num-envs 256
+
+# Run CPU vs. Metal parity & inference-mode tests
+PYTORCH_ENABLE_MPS_FALLBACK=0 .venv/bin/pytest -v tests/test_metal_backend.py
+
+# Reproduce full A/B CPU vs. Metal accuracy & latency benchmarks
+PYTORCH_ENABLE_MPS_FALLBACK=0 .venv/bin/python scripts/benchmark_cpu_vs_metal.py
 ```
 
-For alternative installation methods (PyPI, Docker), see the [Installation Guide](https://mujocolab.github.io/mjlab/main/source/installation.html).
+---
 
-## Training Examples
+## A/B Benchmark Summary (CPU vs. Apple Metal)
 
-### 1. Velocity Tracking
+Measured serially on an idle **Apple M1 Max (32 GB, macOS arm64, MuJoCo `3.10.0`, PyTorch `2.9.1`, `PYTORCH_ENABLE_MPS_FALLBACK=0`)**.
 
-Train a Unitree G1 humanoid to follow velocity commands on flat terrain:
+### 1. Numerical Accuracy (`num_envs=8`)
 
-```bash
-uv run train Mjlab-Velocity-Flat-Unitree-G1 --env.scene.num-envs 4096
-```
+| Task | 1-Substep `qpos` Max Err (Metal vs. C `f64`) | 1-Substep `qpos` Max Err (`mjwarp` CPU vs. C `f64`) | Multi-Step `actor_obs` MAE (Metal vs. CPU) | Termination Agreement |
+| :--- | :---: | :---: | :---: | :---: |
+| `Mjlab-Cartpole-Swingup` | `1.15e-09` | `1.15e-09` | `4.17e-07` (`125` substeps) | `100%` |
+| `Mjlab-Lift-Cube-Yam` | `1.34e-04` (`MAE 3.5e-06`) | `1.15e-04` (`MAE 3.9e-06`) | `4.27e-04` (`100` substeps) | `100%` |
+| `Mjlab-Velocity-Flat-Unitree-Go1` | **`1.25e-08`** (`10×` tighter) | `1.22e-07` | `1.72e-06` (`80` substeps) | `100%` |
+| `Mjlab-Velocity-Flat-Unitree-G1` | **`4.05e-08`** (`6.8×` tighter) | `2.75e-07` | `7.41e-07` (`20` substeps) | `100%` |
 
-**Multi-GPU Training:** Scale to multiple GPUs using `--gpu-ids`:
+### 2. Latency & Throughput Highlights
 
-```bash
-uv run train Mjlab-Velocity-Flat-Unitree-G1 \
-  --gpu-ids "[0, 1]" \
-  --env.scene.num-envs 4096
-```
+| Workload | Batch (`num_envs`) | CPU (`mjwarp`) | CPU (C `rollout` 8T) | Apple Metal (`mps`) |
+| :--- | :---: | :---: | :---: | :---: |
+| `Cartpole-Swingup` substep | `256` / `4096` | `1.79 ms` / `8.82 ms` | `0.07 ms` / `0.79 ms` | `75.16 ms` / `302.54 ms` (`13.5k` steps/s @ `4096`) |
+| `Lift-Cube-Yam` substep (`nr=1611`) | `64` / `128` | `13.02 ms` / `21.61 ms` | `0.20 ms` / `0.35 ms` | `959.44 ms` / `982.61 ms` |
+| `Unitree-Go1` substep (`nr=1275`) | `16` / `64` | `13.87 ms` / `45.32 ms` | `0.22 ms` / `0.69 ms` | `2,272 ms` / `2,872 ms` |
+| `Unitree-G1` substep (`nr=3035`) | `8` / `16` | `3.85 ms` / `4.40 ms` | `0.11 ms` / `0.15 ms` | `6,525 ms` / `8,195 ms` |
+| `Cartpole-Swingup` PPO iter (`8` steps/env) | `1024` | `270.3 ms` (`30.3k` env-steps/s) | — | `5,743.8 ms` (`1.43k` env-steps/s) |
 
-See the [Distributed Training guide](https://mujocolab.github.io/mjlab/main/source/training/distributed_training.html) for details.
+Full tables and raw JSON metrics: **[docs/metal_support.md](docs/metal_support.md)** and **[results/ab_cpu_vs_metal_report.json](results/ab_cpu_vs_metal_report.json)**.
 
-Evaluate a policy while training (fetches latest checkpoint from Weights & Biases):
+---
 
-```bash
-uv run play Mjlab-Velocity-Flat-Unitree-G1 --wandb-run-path your-org/mjlab/run-id
-```
+## Key Considerations & Next Steps
 
-### 2. Motion Imitation
+- **Pinned MuJoCo `3.10.0` baseline**: Branched from upstream `mjlab` `v1.5.3` so `mjlab`, `mujoco-warp`, and `mujoco-mac-metal` share exact MuJoCo `3.10.0` semantics (upstream `mjlab` `v1.6+` moved to `mujoco-core 4.x`).
+- **Accuracy-first Metal runtime today, throughput optimizations next**: `mujoco-mac-metal` currently prioritizes strict C-`float64` transactional equivalence (compensated precision planes + per-step rollback ledgers), which outperforms `mjwarp` in single-step accuracy on `Go1`/`G1` (`7×–216×` closer to C `float64` on `qpos` and `sensordata`) but is currently slower than CPU due to two clear bottlenecks:
+  1. **Python/MPS per-substep dispatch floor (`~67 ms`)**: `Cartpole` substep time is flat from `B=1` (`67.3 ms`) to `B=256` (`75.2 ms`), dominated by per-stage Python launch/ownership/rollback overhead rather than GPU math.
+  2. **Uncompacted static candidate constraint rows (`nr = 1,275–3,035`)**: Multi-geom robots sweep all static candidate rows per Newton iteration instead of compacting active broadphase contacts (`njmax`), and allocate `O(nr²)` debug workspaces (which currently prevents `~600`-geom `Rough` terrain tasks from fitting `int32` workspace indexing).
+- **Domain randomization**: Model constants (`geom_friction`, `body_mass`) in `MetalSimulation` are currently shared across worlds rather than randomized per world.
 
-Train a humanoid to mimic reference motions. See the [motion imitation guide](https://mujocolab.github.io/mjlab/main/source/training/motion_imitation.html) for preprocessing setup.
+See **[docs/metal_support.md](docs/metal_support.md)** for full architectural details and the optimization roadmap.
 
-```bash
-uv run train Mjlab-Tracking-Flat-Unitree-G1 --registry-name your-org/motions/motion-name --env.scene.num-envs 4096
-uv run play Mjlab-Tracking-Flat-Unitree-G1 --wandb-run-path your-org/mjlab/run-id
-```
+---
 
-### 3. Sanity-check with Dummy Agents
+## Upstream Project & License
 
-Use built-in agents to sanity check your MDP before training:
-
-```bash
-uv run play Mjlab-Your-Task-Id --agent zero  # Sends zero actions
-uv run play Mjlab-Your-Task-Id --agent random  # Sends uniform random actions
-```
-
-When running motion-tracking tasks, add `--registry-name your-org/motions/motion-name` to the command.
-
-
-## Documentation
-
-Full documentation is available at **[mujocolab.github.io/mjlab](https://mujocolab.github.io/mjlab/)**.
-
-## Development
-
-```bash
-make test          # Run all tests
-make test-fast     # Skip slow tests
-make format        # Format and lint
-make docs          # Build docs locally
-```
-
-For development setup: `uvx pre-commit install`
-
-## Citation
-
-mjlab is used in published research and open-source robotics projects. See the [Research](https://mujocolab.github.io/mjlab/main/source/research.html) page for publications and projects, or share your own in [Show and Tell](https://github.com/mujocolab/mjlab/discussions/categories/show-and-tell).
-
-If you use mjlab in your research, please consider citing:
-
-```bibtex
-@misc{zakka2026mjlablightweightframeworkgpuaccelerated,
-  title={mjlab: A Lightweight Framework for GPU-Accelerated Robot Learning},
-  author={Kevin Zakka and Qiayuan Liao and Brent Yi and Louis Le Lay and Koushil Sreenath and Pieter Abbeel},
-  year={2026},
-  eprint={2601.22074},
-  archivePrefix={arXiv},
-  primaryClass={cs.RO},
-  url={https://arxiv.org/abs/2601.22074},
-}
-```
-
-## License
-
-mjlab is licensed under the [Apache License, Version 2.0](LICENSE).
-
-### Third-Party Code
-
-Some portions of mjlab are forked from external projects:
-
-- **`src/mjlab/utils/lab_api/`** — Utilities forked from [NVIDIA Isaac
-  Lab](https://github.com/isaac-sim/IsaacLab) (BSD-3-Clause license, see file
-  headers)
-
-Forked components retain their original licenses. See file headers for details.
-
-## Acknowledgments
-
-mjlab wouldn't exist without the excellent work of the Isaac Lab team, whose API
-design and abstractions mjlab builds upon.
-
-Thanks to the MuJoCo Warp team — especially Erik Frey and Taylor Howell — for
-answering our questions, giving helpful feedback, and implementing features
-based on our requests countless times.
+`mjlab` combines [Isaac Lab](https://github.com/isaac-sim/IsaacLab)'s manager-based API with [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp). Full upstream documentation is available at **[mujocolab.github.io/mjlab](https://mujocolab.github.io/mjlab/)**, and the project is licensed under the [Apache License, Version 2.0](LICENSE).

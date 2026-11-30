@@ -44,11 +44,8 @@ def _geom_groups_to_vec6(groups: tuple[int, ...] | None):  # -> _vec6
     return _ALL_GROUPS
   out = [0, 0, 0, 0, 0, 0]
   for g in groups:
-    if not 0 <= g < mujoco.mjNGROUP:
-      raise ValueError(
-        f"include_geom_groups must be in [0, {mujoco.mjNGROUP}), got {g}"
-      )
-    out[g] = -1
+    if 0 <= g <= 5:
+      out[g] = -1
   return _vec6(*out)
 
 
@@ -59,11 +56,8 @@ class GridPatternCfg:
   size: tuple[float, float] = (1.0, 1.0)
   """Grid size (length, width) in meters."""
 
-  resolution: float | tuple[float, float] = 0.1
-  """Spacing between rays in meters, either shared or per axis as ``(x, y)``."""
-
-  offset: tuple[float, float] = (0.0, 0.0)
-  """Grid center offset in frame-local XY (meters), rotated by ``ray_alignment``."""
+  resolution: float = 0.1
+  """Spacing between rays in meters."""
 
   direction: tuple[float, float, float] = (0.0, 0.0, -1.0)
   """Ray direction in frame-local coordinates."""
@@ -82,24 +76,20 @@ class GridPatternCfg:
     """
     del mj_model  # Unused for grid pattern
     size_x, size_y = self.size
-    center_x, center_y = self.offset
     res = self.resolution
-    if isinstance(res, (int, float)):
-      res = (res, res)
-    res_x, res_y = res
 
     x = torch.arange(
-      -size_x / 2, size_x / 2 + res_x * 0.5, res_x, device=device, dtype=torch.float32
+      -size_x / 2, size_x / 2 + res * 0.5, res, device=device, dtype=torch.float32
     )
     y = torch.arange(
-      -size_y / 2, size_y / 2 + res_y * 0.5, res_y, device=device, dtype=torch.float32
+      -size_y / 2, size_y / 2 + res * 0.5, res, device=device, dtype=torch.float32
     )
     grid_x, grid_y = torch.meshgrid(x, y, indexing="xy")
 
     num_rays = grid_x.numel()
     local_offsets = torch.zeros((num_rays, 3), device=device, dtype=torch.float32)
-    local_offsets[:, 0] = grid_x.flatten() + center_x
-    local_offsets[:, 1] = grid_y.flatten() + center_y
+    local_offsets[:, 0] = grid_x.flatten()
+    local_offsets[:, 1] = grid_y.flatten()
 
     # All rays share the same direction for grid pattern.
     direction = torch.tensor(self.direction, device=device, dtype=torch.float32)
@@ -205,14 +195,12 @@ class PinholeCameraPatternCfg:
       aspect = width / height
       h_fov_rad = 2 * math.atan(math.tan(v_fov_rad / 2) * aspect)
 
-    # Normalized pixel centers, row-major with row 0 at the top (MuJoCo's layout).
-    cols = torch.arange(width, device=device, dtype=torch.float32)
-    rows = torch.arange(height, device=device, dtype=torch.float32)
-    u = (cols + 0.5) / width * 2 - 1
-    v = 1 - (rows + 0.5) / height * 2
+    # Create normalized pixel coordinates [-1, 1].
+    u = torch.linspace(-1, 1, width, device=device, dtype=torch.float32)
+    v = torch.linspace(-1, 1, height, device=device, dtype=torch.float32)
     grid_u, grid_v = torch.meshgrid(u, v, indexing="xy")
 
-    # Convert to ray directions (MuJoCo camera: -Z forward, +X right, +Y up).
+    # Convert to ray directions (MuJoCo camera: -Z forward, +X right, +Y down).
     ray_x = grid_u.flatten() * math.tan(h_fov_rad / 2)
     ray_y = grid_v.flatten() * math.tan(v_fov_rad / 2)
     ray_z = -torch.ones_like(ray_x)  # Negative Z for MuJoCo camera forward
@@ -500,7 +488,10 @@ class RayCastSensor(Sensor[RayCastData]):
     self._model = model
     self._mj_model = mj_model
     self._device = device
-    self._wp_device = wp.get_device(device)
+    self._is_mps = device.startswith("mps")
+    self._wp_device = None if self._is_mps else wp.get_device(device)
+    self._mps_ray_dist: torch.Tensor | None = None
+    self._mps_ray_normal: torch.Tensor | None = None
     num_envs = data.nworld
 
     # Normalize frame to tuple.
@@ -537,22 +528,31 @@ class RayCastSensor(Sensor[RayCastData]):
     self._num_rays_per_frame = self._local_offsets.shape[0]
     self._num_rays = self._num_frames * self._num_rays_per_frame
 
-    self._ray_pnt = wp.zeros((num_envs, self._num_rays), dtype=wp.vec3, device=device)
-    self._ray_vec = wp.zeros((num_envs, self._num_rays), dtype=wp.vec3, device=device)
-    self._ray_dist = wp.zeros((num_envs, self._num_rays), dtype=float, device=device)
-    self._ray_geomid = wp.zeros((num_envs, self._num_rays), dtype=int, device=device)
-    self._ray_normal = wp.zeros(
-      (num_envs, self._num_rays), dtype=wp.vec3, device=device
-    )
+    if not self._is_mps:
+      self._ray_pnt = wp.zeros(
+        (num_envs, self._num_rays), dtype=wp.vec3, device=device
+      )
+      self._ray_vec = wp.zeros(
+        (num_envs, self._num_rays), dtype=wp.vec3, device=device
+      )
+      self._ray_dist = wp.zeros(
+        (num_envs, self._num_rays), dtype=float, device=device
+      )
+      self._ray_geomid = wp.zeros(
+        (num_envs, self._num_rays), dtype=int, device=device
+      )
+      self._ray_normal = wp.zeros(
+        (num_envs, self._num_rays), dtype=wp.vec3, device=device
+      )
 
-    # Body exclusion: each frame's body_id repeated N times.
-    if self.cfg.exclude_parent_body:
-      body_excludes: list[int] = []
-      for _, _, body_id in self._frame_infos:
-        body_excludes.extend([body_id] * self._num_rays_per_frame)
-    else:
-      body_excludes = [-1] * self._num_rays
-    self._ray_bodyexclude = wp.array(body_excludes, dtype=int, device=device)
+      # Body exclusion: each frame's body_id repeated N times.
+      if self.cfg.exclude_parent_body:
+        body_excludes: list[int] = []
+        for _, _, body_id in self._frame_infos:
+          body_excludes.extend([body_id] * self._num_rays_per_frame)
+      else:
+        body_excludes = [-1] * self._num_rays
+      self._ray_bodyexclude = wp.array(body_excludes, dtype=int, device=device)
 
     self._geomgroup = _geom_groups_to_vec6(self.cfg.include_geom_groups)
 
@@ -567,7 +567,8 @@ class RayCastSensor(Sensor[RayCastData]):
     self._frame_pos_w = torch.zeros(num_envs, F, 3, device=device)
     self._frame_quat_w = torch.zeros(num_envs, F, 4, device=device)
 
-    assert self._wp_device is not None
+    if not self._is_mps:
+      assert self._wp_device is not None
 
   @property
   def include_geom_groups(self) -> tuple[int, ...] | None:
@@ -746,11 +747,12 @@ class RayCastSensor(Sensor[RayCastData]):
     world_origins_flat = world_origins.reshape(B, F * N, 3)
     world_rays_flat = world_rays.reshape(B, F * N, 3)
 
-    assert self._ray_pnt is not None and self._ray_vec is not None
-    pnt_torch = wp.to_torch(self._ray_pnt).view(B, self._num_rays, 3)
-    vec_torch = wp.to_torch(self._ray_vec).view(B, self._num_rays, 3)
-    pnt_torch.copy_(world_origins_flat)
-    vec_torch.copy_(world_rays_flat)
+    if not self._is_mps:
+      assert self._ray_pnt is not None and self._ray_vec is not None
+      pnt_torch = wp.to_torch(self._ray_pnt).view(B, self._num_rays, 3)
+      vec_torch = wp.to_torch(self._ray_vec).view(B, self._num_rays, 3)
+      pnt_torch.copy_(world_origins_flat)
+      vec_torch.copy_(world_rays_flat)
 
     # Cache for postprocess_rays() and debug_vis().
     self._cached_world_origins = world_origins_flat
@@ -767,16 +769,16 @@ class RayCastSensor(Sensor[RayCastData]):
     assert self._ray_geomid is not None
     assert self._ray_normal is not None
     rays(
-      m=self._model.struct,  # ty: ignore[missing-attribute]
-      d=self._data.struct,  # ty: ignore[missing-attribute]
-      pnt=self._ray_pnt,  # ty: ignore[invalid-argument-type]
-      vec=self._ray_vec,  # ty: ignore[invalid-argument-type]
-      geomgroup=self._geomgroup,
+      m=self._model.struct,  # type: ignore[attr-defined]
+      d=self._data.struct,  # type: ignore[attr-defined]
+      pnt=self._ray_pnt,  # type: ignore[invalid-argument-type]
+      vec=self._ray_vec,  # type: ignore[invalid-argument-type]
+      geomgroup=self._geomgroup,  # pyright: ignore[reportArgumentType]
       flg_static=True,
       bodyexclude=self._ray_bodyexclude,
-      dist=self._ray_dist,  # ty: ignore[invalid-argument-type]
-      geomid=self._ray_geomid,  # ty: ignore[invalid-argument-type]
-      normal=self._ray_normal,  # ty: ignore[invalid-argument-type]
+      dist=self._ray_dist,  # type: ignore[invalid-argument-type]
+      geomid=self._ray_geomid,  # type: ignore[invalid-argument-type]
+      normal=self._ray_normal,  # type: ignore[invalid-argument-type]
       rc=rc,
     )
 
@@ -790,9 +792,14 @@ class RayCastSensor(Sensor[RayCastData]):
     B = self._cached_frame_pos.shape[0]
     F = self._num_frames
 
-    assert self._ray_dist is not None and self._ray_normal is not None
-    distances = wp.to_torch(self._ray_dist)
-    normals_w = wp.to_torch(self._ray_normal).view(B, self._num_rays, 3)
+    if self._is_mps:
+      assert self._mps_ray_dist is not None and self._mps_ray_normal is not None
+      distances = self._mps_ray_dist
+      normals_w = self._mps_ray_normal
+    else:
+      assert self._ray_dist is not None and self._ray_normal is not None
+      distances = wp.to_torch(self._ray_dist)
+      normals_w = wp.to_torch(self._ray_normal).view(B, self._num_rays, 3)
     distances.masked_fill_(distances > self.cfg.max_distance, -1.0)
 
     hit_mask = distances >= 0
@@ -818,6 +825,14 @@ class RayCastSensor(Sensor[RayCastData]):
     assert self._frame_pos_w is not None and self._frame_quat_w is not None
     self._pos_w = self._frame_pos_w[:, 0]
     self._quat_w = self._frame_quat_w[:, 0]
+
+    # ``sense()`` runs after the decimation loop (which invalidates the cache)
+    # and after rewards may have already read ``.data``, repopulating the cache
+    # with pre-sense hit positions. Rebinding the tensors above leaves that
+    # cache pointing at the previous step's data, so invalidate here to force a
+    # recompute on the next ``.data`` access. Otherwise observations and debug
+    # visualization would lag one step behind the freshly sensed hits (#998).
+    self._invalidate_cache()
 
   def _compute_alignment_rotation(self, frame_mat: torch.Tensor) -> torch.Tensor:
     """Compute rotation matrix based on ray_alignment setting."""

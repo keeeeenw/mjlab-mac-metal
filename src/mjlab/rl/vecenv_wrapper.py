@@ -1,5 +1,3 @@
-from typing import Any
-
 import torch
 from rsl_rl.env import VecEnv
 from tensordict import TensorDict
@@ -27,7 +25,7 @@ class RslRlVecEnvWrapper(VecEnv):
     self.env.reset()
 
   @property
-  def cfg(self) -> ManagerBasedRlEnvCfg:  # ty: ignore[incompatible-property-override]
+  def cfg(self) -> ManagerBasedRlEnvCfg:
     return self.unwrapped.cfg
 
   @property
@@ -57,26 +55,19 @@ class RslRlVecEnvWrapper(VecEnv):
     return self.unwrapped.episode_length_buf
 
   @episode_length_buf.setter
-  def episode_length_buf(self, value: torch.Tensor) -> None:
+  def episode_length_buf(self, value: torch.Tensor) -> None:  # pyright: ignore[reportIncompatibleVariableOverride]
     self.unwrapped.episode_length_buf = value
 
   def seed(self, seed: int = -1) -> int:
     return self.unwrapped.seed(seed)
 
-  def _to_tensordict(self, obs_dict: dict[str, Any]) -> TensorDict:
-    # TensorDict accepts nested dicts, which its type stubs do not express.
-    return TensorDict(
-      obs_dict,  # ty: ignore[invalid-argument-type]
-      batch_size=[self.num_envs],
-    )
-
   def get_observations(self) -> TensorDict:
     obs_dict = self.unwrapped.observation_manager.compute()
-    return self._to_tensordict(obs_dict)
+    return TensorDict(obs_dict, batch_size=[self.num_envs])
 
   def reset(self) -> tuple[TensorDict, dict]:
     obs_dict, extras = self.env.reset()
-    return self._to_tensordict(obs_dict), extras
+    return TensorDict(obs_dict, batch_size=[self.num_envs]), extras
 
   def step(
     self, actions: torch.Tensor
@@ -91,7 +82,7 @@ class RslRlVecEnvWrapper(VecEnv):
     if not self.cfg.is_finite_horizon:
       extras["time_outs"] = truncated
     return (
-      self._to_tensordict(obs_dict),
+      TensorDict(obs_dict, batch_size=[self.num_envs]),
       rew,
       dones,
       extras,

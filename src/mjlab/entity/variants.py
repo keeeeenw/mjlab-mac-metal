@@ -411,7 +411,7 @@ def _detect_inertial_mode(body: mujoco.MjsBody) -> InertialMode:
   # zeros, flips the user-specified flag at compile time).
   if not math.isnan(float(body.fullinertia[0])):
     return "fullinertia"
-  if body.explicitinertial:
+  if int(body.explicitinertial):
     return "diagonal"
   return "mesh-derived"
 
@@ -1356,9 +1356,10 @@ def build_variant_model(
 
     # Resolve world-to-variant assignment. The metadata's ``assignment``
     # is either a tuple of weights (from None or dict on the cfg) or a
-    # callable.
+    # callable. Use ``callable()`` for the dispatch since tuples are
+    # not callable.
     assignment_spec = metadata.assignment
-    if not isinstance(assignment_spec, tuple):
+    if callable(assignment_spec):
       assignment = list(assignment_spec(nworld))
       if len(assignment) != nworld:
         raise ValueError(

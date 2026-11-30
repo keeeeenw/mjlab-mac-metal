@@ -51,8 +51,8 @@ class EntityData:
   default_joint_vel: torch.Tensor
 
   default_joint_pos_limits: torch.Tensor
-  joint_unlimited: torch.Tensor
-  soft_joint_pos_limit_factor: float
+  joint_pos_limits: torch.Tensor
+  soft_joint_pos_limits: torch.Tensor
 
   gravity_vec_w: torch.Tensor
   forward_vec_b: torch.Tensor
@@ -113,25 +113,6 @@ class EntityData:
     quat_w = self.data.qpos[env_ids, self.indexing.free_joint_q_adr[3:7]]
     ang_vel_b = quat_apply_inverse(quat_w, velocity[:, 3:])
     velocity_qvel = torch.cat([velocity[:, :3], ang_vel_b], dim=-1)
-    self.data.qvel[env_ids, self.indexing.free_joint_v_adr] = velocity_qvel
-
-  def write_root_velocity_b(
-    self, velocity_b: torch.Tensor, env_ids: torch.Tensor | slice | None = None
-  ) -> None:
-    """Write the root link velocity given in the root link's body frame.
-
-    The orientation is read from qpos, so this is safe to call during a reset
-    before forward() has refreshed derived kinematics.
-    """
-    if self.is_fixed_base:
-      raise ValueError("Cannot write root velocity for fixed-base entity.")
-    assert velocity_b.shape[-1] == self.ROOT_VEL_DIM
-
-    env_ids = self._resolve_env_ids(env_ids)
-    quat_w = self.data.qpos[env_ids, self.indexing.free_joint_q_adr[3:7]]
-    lin_vel_w = quat_apply(quat_w, velocity_b[:, :3])
-    # Free joint qvel holds world-frame linear and body-frame angular velocity.
-    velocity_qvel = torch.cat([lin_vel_w, velocity_b[:, 3:]], dim=-1)
     self.data.qvel[env_ids, self.indexing.free_joint_v_adr] = velocity_qvel
 
   def write_root_com_velocity(
@@ -228,11 +209,9 @@ class EntityData:
       raise ValueError("Cannot write mocap pose for non-mocap entity.")
     assert pose.shape[-1] == self.ROOT_POSE_DIM
 
-    # Bypass _resolve_env_ids since mocap is always a single body.
-    if env_ids is None:
-      env_ids = slice(None)
-    self.data.mocap_pos[env_ids, self.indexing.mocap_id] = pose[:, 0:3]
-    self.data.mocap_quat[env_ids, self.indexing.mocap_id] = pose[:, 3:7]
+    env_ids = self._resolve_env_ids(env_ids)
+    self.data.mocap_pos[env_ids, self.indexing.mocap_id] = pose[:, 0:3].unsqueeze(1)
+    self.data.mocap_quat[env_ids, self.indexing.mocap_id] = pose[:, 3:7].unsqueeze(1)
 
   def clear_state(self, env_ids: torch.Tensor | slice | None = None) -> None:
     if self.is_actuated:
@@ -400,36 +379,6 @@ class EntityData:
   def joint_acc(self) -> torch.Tensor:
     """Joint accelerations. Shape (num_envs, nv)."""
     return self.data.qacc[:, self.indexing.joint_v_adr]
-
-  @property
-  def joint_pos_limits(self) -> torch.Tensor:
-    """Joint position limits, read from the model so they follow domain
-    randomization. Unlimited joints are [-inf, inf]. Shape (num_envs, num_joints, 2).
-    """
-    return self._unlimited_to_inf(self._jnt_range)
-
-  @property
-  def soft_joint_pos_limits(self) -> torch.Tensor:
-    """Joint position limits scaled about their midpoint by the soft limit factor.
-    Shape (num_envs, num_joints, 2)."""
-    limits = self._jnt_range
-    mean = limits.mean(dim=-1, keepdim=True)
-    soft = mean + (limits - mean) * self.soft_joint_pos_limit_factor
-    return self._unlimited_to_inf(soft)
-
-  @property
-  def _jnt_range(self) -> torch.Tensor:
-    # A model without joints has an empty jnt_range that Warp can't convert.
-    if not self.is_articulated:
-      return self.default_joint_pos_limits
-    return self.model.jnt_range[:, self.indexing.joint_ids]
-
-  def _unlimited_to_inf(self, limits: torch.Tensor) -> torch.Tensor:
-    # Unlimited joints have jnt_range [0, 0] in MuJoCo; widen them so clamps are
-    # no-ops.
-    lower = limits[..., 0].masked_fill(self.joint_unlimited, -torch.inf)
-    upper = limits[..., 1].masked_fill(self.joint_unlimited, torch.inf)
-    return torch.stack((lower, upper), dim=-1)
 
   # Tendon properties
 

@@ -13,7 +13,6 @@ from mjlab.entity import Entity, EntityArticulationInfoCfg, EntityCfg
 from mjlab.scene import Scene, SceneCfg
 from mjlab.sim.sim import Simulation, SimulationCfg
 from mjlab.sim.sim_data import WarpBridge
-from mjlab.terrains import TerrainEntityCfg
 
 # ============================================================================
 # Fixtures
@@ -114,7 +113,7 @@ def initialized_scene(scene_with_entities_cfg, device):
   wp_model = WarpBridge(wp_model, nworld=scene.num_envs)
   wp_data = WarpBridge(wp_data)
 
-  scene.initialize(model, wp_model, wp_data)  # ty: ignore[invalid-argument-type]
+  scene.initialize(model, wp_model, wp_data)  # type: ignore
   return scene, wp_data
 
 
@@ -213,31 +212,6 @@ def test_write_no_traversal_escape(minimal_scene_cfg, tmp_path, device):
   for f in tmp_path.rglob("*"):
     if f.is_file() and f.name != "scene.xml":
       assert str(f).startswith(str(out)), f"File escaped output dir: {f}"
-
-
-def test_write_includes_entity_meshes(tmp_path, device):
-  """write() copies mesh files that entities load from disk, so the export loads."""
-  model_dir = tmp_path / "robot"
-  (model_dir / "meshes").mkdir(parents=True)
-  (model_dir / "meshes" / "tet.obj").write_text(
-    "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
-  )
-  (model_dir / "robot.xml").write_text("""
-    <mujoco>
-      <compiler meshdir="meshes"/>
-      <asset><mesh name="tet" file="tet.obj"/></asset>
-      <worldbody><body name="base"><geom type="mesh" mesh="tet"/></body></worldbody>
-    </mujoco>
-  """)
-  entity_cfg = EntityCfg(
-    spec_fn=lambda: mujoco.MjSpec.from_file(str(model_dir / "robot.xml"))
-  )
-  scene = Scene(SceneCfg(entities={"robot": entity_cfg}), device)
-
-  out = tmp_path / "out"
-  scene.write(out)
-  assert (out / "assets" / "tet.obj").is_file()
-  mujoco.MjModel.from_xml_path(str(out / "scene.xml"))
 
 
 # ============================================================================
@@ -384,7 +358,7 @@ def test_full_scene_lifecycle(robot_entity_cfg, device, tmp_path):
   wp_model = WarpBridge(wp_model, nworld=scene.num_envs)
   wp_data = WarpBridge(wp_data)
 
-  scene.initialize(model, wp_model, wp_data)  # ty: ignore[invalid-argument-type]
+  scene.initialize(model, wp_model, wp_data)  # type: ignore
 
   scene.reset()
   scene.update(0.01)
@@ -621,21 +595,3 @@ def test_entity_with_option_flags_warns(device):
   )
   with pytest.warns(UserWarning, match="disableflags"):
     Scene(cfg, device)
-
-
-def test_terrain_indexing_with_spec_fn_geom(device):
-  """Geoms that spec_fn adds before the terrain do not shift its geom ids."""
-
-  def add_marker(spec: mujoco.MjSpec) -> None:
-    spec.worldbody.add_geom(
-      name="marker", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[0.1, 0, 0]
-    )
-
-  cfg = SceneCfg(terrain=TerrainEntityCfg(terrain_type="plane"), spec_fn=add_marker)
-  scene = Scene(cfg, device)
-  model = scene.compile()
-  sim = Simulation(num_envs=1, cfg=SimulationCfg(), model=model, device=device)
-  scene.initialize(model, sim.model, sim.data)
-
-  geom_ids = scene["terrain"].indexing.geom_ids.tolist()
-  assert [model.geom(i).name for i in geom_ids] == ["terrain"]
