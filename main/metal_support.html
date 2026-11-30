@@ -1,0 +1,924 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Apple Metal Support in mjlab-mac-metal &#8212; mjlab Documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
+<link href="_static/styles/bootstrap.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
+
+  
+  <link href="_static/vendor/fontawesome/6.5.2/css/all.min.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="_static/vendor/fontawesome/6.5.2/webfonts/fa-solid-900.woff2" />
+<link rel="preload" as="font" type="font/woff2" crossorigin href="_static/vendor/fontawesome/6.5.2/webfonts/fa-brands-400.woff2" />
+<link rel="preload" as="font" type="font/woff2" crossorigin href="_static/vendor/fontawesome/6.5.2/webfonts/fa-regular-400.woff2" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=eba8b062" />
+    <link rel="stylesheet" type="text/css" href="_static/twemoji.css" />
+    <link rel="stylesheet" type="text/css" href="/home/runner/work/mjlab-mac-metal/mjlab-mac-metal/.venv/lib/python3.13/site-packages/sphinxcontrib/icon/node_modules/@fortawesome/fontawesome-free/css/all.min.css?v=53359634" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="_static/css/custom.css?v=3ea80bc3" />
+  
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=dfe6caa3a7d634c4db9b" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=dfe6caa3a7d634c4db9b" />
+  <script src="_static/vendor/fontawesome/6.5.2/js/all.min.js?digest=dfe6caa3a7d634c4db9b"></script>
+
+    <script src="_static/documentation_options.js?v=9eb32ce0"></script>
+    <script src="_static/doctools.js?v=9bcbadda"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="https://unpkg.com/twemoji@latest/dist/twemoji.min.js"></script>
+    <script src="_static/twemoji.js"></script>
+    <script src="/home/runner/work/mjlab-mac-metal/mjlab-mac-metal/.venv/lib/python3.13/site-packages/sphinxcontrib/icon/node_modules/@fortawesome/fontawesome-free/js/all.min.js?v=ec35c6c9"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=f281be69"></script>
+    <script src="_static/scripts/sphinx-book-theme.js?v=887ef09a"></script>
+    <script src="_static/design-tabs.js?v=f930bc37"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'metal_support';</script>
+    <link rel="icon" href="_static/favicon.ico"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+    <meta name="docbuild:last-update" content="Nov 30, 2026"/>
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <input type="checkbox"
+          class="sidebar-toggle"
+          id="pst-primary-sidebar-checkbox"/>
+  <label class="overlay overlay-primary" for="pst-primary-sidebar-checkbox"></label>
+  
+  <input type="checkbox"
+          class="sidebar-toggle"
+          id="pst-secondary-sidebar-checkbox"/>
+  <label class="overlay overlay-secondary" for="pst-secondary-sidebar-checkbox"></label>
+  
+  <div class="search-button__wrapper">
+    <div class="search-button__overlay"></div>
+    <div class="search-button__search-container">
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         id="search-input"
+         placeholder="Search..."
+         aria-label="Search..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form></div>
+  </div>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <div class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+    
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">mjlab Documentation</p>
+  
+</a></div>
+        <div class="sidebar-primary-item">
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         id="search-input"
+         placeholder="Search..."
+         aria-label="Search..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form></div>
+        <div class="sidebar-primary-item">
+<div class="sidebar-version-switcher">
+  <label class="sidebar-version-label" for="version-select">Version</label>
+  <select id="version-select" class="sidebar-version-select" onchange="location = this.value;">
+    <option value="metal_support.html" selected>main</option>
+  </select>
+</div>
+</div>
+        <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
+    <div class="bd-toc-item navbar-nav active">
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="source/installation.html">Installation Guide</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="source/tutorials.html">Tutorials</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="source/tutorials/cartpole.html">Cartpole: Building Your First Environment</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="source/contributing.html">Contributing</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Concepts</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="source/architecture_overview.html">Architecture Overview</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="source/entity/index.html">Entity</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="source/entity/entity_data.html">Entity Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/entity/per_world_mesh.html">Heterogeneous Worlds</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="source/actuators.html">Actuators</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="source/sensors/index.html">Sensors</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="source/sensors/raycast_sensor.html">RayCast Sensor</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/sensors/rgbd_camera.html">RGB-D Camera</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="source/scene.html">Scene</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/terrain.html">Terrain</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">The Manager Layer</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="source/environment_config.html">Environment Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/observations.html">Observations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/actions.html">Actions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/rewards.html">Rewards</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/terminations.html">Terminations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/commands.html">Commands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/events.html">Events</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/randomization.html">Domain Randomization</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/curriculum.html">Curriculum</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/metrics.html">Metrics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/recorders.html">Recorders</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Training &amp; Debugging</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="source/training/rsl_rl.html">Training with RSL-RL</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="source/training/motion_imitation.html">Motion Imitation</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="source/viewers.html">Viewers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/training/distributed_training.html">Distributed Training</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/training/cloud.html">Cloud Training</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/debugging/nan_guard.html">NaN Guard</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/debugging/export_scene.html">Export Scene</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="source/api/index.html">API Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="source/api/envs.html">mjlab.envs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/scene.html">mjlab.scene</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/sim.html">mjlab.sim</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/entity.html">mjlab.entity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/actuator.html">mjlab.actuator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/sensor.html">mjlab.sensor</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/managers.html">mjlab.managers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/terrains.html">mjlab.terrains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/rl.html">mjlab.rl</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/viewer.html">mjlab.viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="source/api/tasks.html">mjlab.tasks</a></li>
+</ul>
+</details></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Further Reading</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="source/motivation.html">Why mjlab?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/migration_isaac_lab.html">Migrating from Isaac Lab</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/faq.html">FAQ &amp; Troubleshooting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/research.html">Research</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source/changelog.html">Changelog</a></li>
+</ul>
+
+    </div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+  </div>
+  
+  <div id="rtd-footer-container"></div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+
+<div class="sbt-scroll-pixel-helper"></div>
+
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item"><button class="sidebar-toggle primary-toggle btn btn-sm" title="Toggle primary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <span class="fa-solid fa-bars"></span>
+</button></div>
+      
+    </div>
+  
+  
+    <div class="header-article-items__end">
+      
+        <div class="header-article-item">
+
+<div class="article-header-buttons">
+
+
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/mujocolab/mjlab" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/mujocolab/mjlab/edit/main/docs/metal_support.md" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/mujocolab/mjlab/issues/new?title=Issue%20on%20page%20%2Fmetal_support.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+
+
+<div class="dropdown dropdown-download-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Download this page">
+    <i class="fas fa-download"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="_sources/metal_support.md" target="_blank"
+   class="btn btn-sm btn-download-source-button dropdown-item"
+   title="Download source file"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-file"></i>
+  </span>
+<span class="btn__text-container">.md</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li>
+<button onclick="window.print()"
+  class="btn btn-sm btn-download-pdf-button dropdown-item"
+  title="Print to PDF"
+  data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-file-pdf"></i>
+  </span>
+<span class="btn__text-container">.pdf</span>
+</button>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="toggleFullScreen()"
+  class="btn btn-sm btn-fullscreen-button"
+  title="Fullscreen mode"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-expand"></i>
+  </span>
+
+</button>
+
+
+
+<script>
+document.write(`
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button" title="light/dark" aria-label="light/dark" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"></i>
+  </button>
+`);
+</script>
+
+
+<script>
+document.write(`
+  <button class="btn btn-sm pst-navbar-icon search-button search-button__button" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <i class="fa-solid fa-magnifying-glass fa-lg"></i>
+  </button>
+`);
+</script>
+<button class="sidebar-toggle secondary-toggle btn btn-sm" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</button>
+</div></div>
+      
+    </div>
+  
+</div>
+</div>
+              
+              
+
+<div id="jb-print-docs-body" class="onlyprint">
+    <h1>Apple Metal Support in mjlab-mac-metal</h1>
+    <!-- Table of contents -->
+    <div id="print-main-content">
+        <div id="jb-print-toc">
+            
+            <div>
+                <h2> Contents </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#architecture-overview">1. Architecture Overview</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#full-a-b-benchmark-results-apple-m1-max-32-gb">2. Full A/B Benchmark Results (Apple M1 Max, 32 GB)</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#single-substep-oracle-parity-num-envs-8-vs-c-float64-mujoco-mj-step">2.1 Single-Substep Oracle Parity (<code class="docutils literal notranslate"><span class="pre">num_envs=8</span></code> vs. C <code class="docutils literal notranslate"><span class="pre">float64</span></code> <code class="docutils literal notranslate"><span class="pre">mujoco.mj_step</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-step-closed-loop-managerbasedrlenv-rollout-parity-num-envs-8">2.2 Multi-Step Closed-Loop <code class="docutils literal notranslate"><span class="pre">ManagerBasedRlEnv</span></code> Rollout Parity (<code class="docutils literal notranslate"><span class="pre">num_envs=8</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#latency-throughput-sweep-cpu-mjwarp-cpu-c-mujoco-8-thread-rollout-apple-metal">2.3 Latency &amp; Throughput Sweep (<code class="docutils literal notranslate"><span class="pre">CPU</span> <span class="pre">mjwarp</span></code>, <code class="docutils literal notranslate"><span class="pre">CPU</span> <span class="pre">C-MuJoCo</span> <span class="pre">8-Thread</span> <span class="pre">Rollout</span></code>, <code class="docutils literal notranslate"><span class="pre">Apple</span> <span class="pre">Metal</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#end-to-end-rsl-rl-ppo-training-iteration-a-b">2.4 End-to-End <code class="docutils literal notranslate"><span class="pre">RSL-RL</span></code> PPO Training Iteration A/B</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bottleneck-diagnosis-next-step-roadmap-for-mujoco-mac-metal">3. Bottleneck Diagnosis &amp; Next-Step Roadmap for <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code></a></li>
+</ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="apple-metal-support-in-mjlab-mac-metal">
+<h1>Apple Metal Support in <code class="docutils literal notranslate"><span class="pre">mjlab-mac-metal</span></code><a class="headerlink" href="#apple-metal-support-in-mjlab-mac-metal" title="Link to this heading">#</a></h1>
+<p>This document describes the architecture, benchmark methodology, full A/B results, and optimization roadmap for running <code class="docutils literal notranslate"><span class="pre">mjlab</span></code> natively on Apple Silicon GPUs (<code class="docutils literal notranslate"><span class="pre">device=&quot;mps&quot;</span></code>) via <a class="reference external" href="https://github.com/keeeeenw/mujoco-mac-metal"><code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code></a>.</p>
+<hr class="docutils" />
+<section id="architecture-overview">
+<h2>1. Architecture Overview<a class="headerlink" href="#architecture-overview" title="Link to this heading">#</a></h2>
+<p>Upstream <code class="docutils literal notranslate"><span class="pre">mjlab</span></code> (<code class="docutils literal notranslate"><span class="pre">v1.5.3</span></code>, MuJoCo <code class="docutils literal notranslate"><span class="pre">3.10.0</span></code>) runs <code class="docutils literal notranslate"><span class="pre">mujoco_warp</span></code> (<code class="docutils literal notranslate"><span class="pre">mjwarp</span></code>) on NVIDIA CUDA GPUs and supports macOS on CPU only. <code class="docutils literal notranslate"><span class="pre">mjlab-mac-metal</span></code> adds a first-class <code class="docutils literal notranslate"><span class="pre">mps</span></code> simulation backend with zero silent CPU fallback (<code class="docutils literal notranslate"><span class="pre">PYTORCH_ENABLE_MPS_FALLBACK=0</span></code>):</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">src/mjlab/sim/metal_sim.py</span></code></strong>:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">select_metal_profile(mj_model)</span></code> maps <code class="docutils literal notranslate"><span class="pre">mjINT_IMPLICITFAST</span></code> → <code class="docutils literal notranslate"><span class="pre">&quot;integrated_implicitfast_v1&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">mjINT_IMPLICIT</span></code> → <code class="docutils literal notranslate"><span class="pre">&quot;integrated_implicit_v1&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">mjINT_RK4</span></code> → <code class="docutils literal notranslate"><span class="pre">&quot;integrated_rk4_v1&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">mjINT_EULER</span></code> → <code class="docutils literal notranslate"><span class="pre">&quot;integrated_scalable_v1&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MetalModelBridge</span></code> mirrors <code class="docutils literal notranslate"><span class="pre">mjwarp.Model</span></code> field shapes on <code class="docutils literal notranslate"><span class="pre">mps</span></code> and supports <code class="docutils literal notranslate"><span class="pre">expand_fields()</span></code> for domain-randomization buffers.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MetalDataBridge</span></code> and <code class="docutils literal notranslate"><span class="pre">MetalTensorProxy</span></code> allocate persistent fixed-address MPS tensors (<code class="docutils literal notranslate"><span class="pre">qpos</span></code>, <code class="docutils literal notranslate"><span class="pre">qvel</span></code>, <code class="docutils literal notranslate"><span class="pre">qacc</span></code>, <code class="docutils literal notranslate"><span class="pre">ctrl</span></code>, <code class="docutils literal notranslate"><span class="pre">xpos</span></code>, <code class="docutils literal notranslate"><span class="pre">xquat</span></code>, <code class="docutils literal notranslate"><span class="pre">xmat</span></code>, <code class="docutils literal notranslate"><span class="pre">site_xpos</span></code>, <code class="docutils literal notranslate"><span class="pre">cvel</span></code>, <code class="docutils literal notranslate"><span class="pre">sensordata</span></code>, <code class="docutils literal notranslate"><span class="pre">qfrc_*</span></code>, etc.) so cached slice views inside <code class="docutils literal notranslate"><span class="pre">BuiltinSensor</span></code> and <code class="docutils literal notranslate"><span class="pre">ContactSensor</span></code> remain live across <code class="docutils literal notranslate"><span class="pre">step()</span></code>, <code class="docutils literal notranslate"><span class="pre">forward()</span></code>, and <code class="docutils literal notranslate"><span class="pre">reset()</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MetalSimulationBackend</span></code> wraps <code class="docutils literal notranslate"><span class="pre">mujoco_metal.MetalSimulation</span></code>, synchronizes dirty MPS inputs without host readbacks, isolates <code class="docutils literal notranslate"><span class="pre">MetalSimulation</span></code> workspace version counters from <code class="docutils literal notranslate"><span class="pre">torch.inference_mode()</span></code> during <code class="docutils literal notranslate"><span class="pre">RSL-RL</span></code> rollouts, and executes raycast queries on Metal via <code class="docutils literal notranslate"><span class="pre">MetalRayQueries</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">src/mjlab/sim/sim.py</span></code></strong>: Routes <code class="docutils literal notranslate"><span class="pre">device.startswith(&quot;mps&quot;)</span></code> to <code class="docutils literal notranslate"><span class="pre">MetalSimulationBackend</span></code> while keeping <code class="docutils literal notranslate"><span class="pre">cpu</span></code> and <code class="docutils literal notranslate"><span class="pre">cuda</span></code> paths untouched.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">src/mjlab/sensor/raycast_sensor.py</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">sensor_context.py</span></code></strong>: Dispatches <code class="docutils literal notranslate"><span class="pre">RayCastSensor</span></code> and <code class="docutils literal notranslate"><span class="pre">TerrainHeightSensor</span></code> (<code class="docutils literal notranslate"><span class="pre">foot_height_scan</span></code>) through <code class="docutils literal notranslate"><span class="pre">MetalRayQueries.run_device()</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">src/mjlab/scripts/train.py</span></code></strong>: Adds <code class="docutils literal notranslate"><span class="pre">--device</span></code> (<code class="docutils literal notranslate"><span class="pre">cpu</span></code>, <code class="docutils literal notranslate"><span class="pre">mps</span></code>, <code class="docutils literal notranslate"><span class="pre">cuda:0</span></code>) to <code class="docutils literal notranslate"><span class="pre">TrainConfig</span></code> for single-device <code class="docutils literal notranslate"><span class="pre">RSL-RL</span></code> PPO training.</p></li>
+</ul>
+</section>
+<hr class="docutils" />
+<section id="full-a-b-benchmark-results-apple-m1-max-32-gb">
+<h2>2. Full A/B Benchmark Results (Apple M1 Max, 32 GB)<a class="headerlink" href="#full-a-b-benchmark-results-apple-m1-max-32-gb" title="Link to this heading">#</a></h2>
+<p>All measurements were collected serially on an idle <strong>Apple M1 Max (32 GB, macOS arm64, Python <code class="docutils literal notranslate"><span class="pre">3.12.10</span></code>, MuJoCo <code class="docutils literal notranslate"><span class="pre">3.10.0</span></code>, PyTorch <code class="docutils literal notranslate"><span class="pre">2.9.1</span></code>)</strong> with <code class="docutils literal notranslate"><span class="pre">PYTORCH_ENABLE_MPS_FALLBACK=0</span></code> and explicit <code class="docutils literal notranslate"><span class="pre">torch.mps.synchronize()</span></code> around timed regions. Raw data is stored in <a class="reference download internal" download="" href="_downloads/5ddbd2f740777ac5dc26786a89c2f34d/ab_cpu_vs_metal_report.json"><span class="xref download myst"><code class="docutils literal notranslate"><span class="pre">../results/ab_cpu_vs_metal_report.json</span></code></span></a>.</p>
+<section id="single-substep-oracle-parity-num-envs-8-vs-c-float64-mujoco-mj-step">
+<h3>2.1 Single-Substep Oracle Parity (<code class="docutils literal notranslate"><span class="pre">num_envs=8</span></code> vs. C <code class="docutils literal notranslate"><span class="pre">float64</span></code> <code class="docutils literal notranslate"><span class="pre">mujoco.mj_step</span></code>)<a class="headerlink" href="#single-substep-oracle-parity-num-envs-8-vs-c-float64-mujoco-mj-step" title="Link to this heading">#</a></h3>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head text-left"><p>Task</p></th>
+<th class="head text-left"><p>Model (<code class="docutils literal notranslate"><span class="pre">nv</span> <span class="pre">/</span> <span class="pre">nu</span> <span class="pre">/</span> <span class="pre">ngeom</span> <span class="pre">/</span> <span class="pre">nr</span></code>)</p></th>
+<th class="head text-center"><p>Metal <code class="docutils literal notranslate"><span class="pre">qpos</span></code> Max Err</p></th>
+<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">mjwarp</span></code> CPU <code class="docutils literal notranslate"><span class="pre">qpos</span></code> Max Err</p></th>
+<th class="head text-center"><p>Metal <code class="docutils literal notranslate"><span class="pre">sensordata</span></code> Max Err</p></th>
+<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">mjwarp</span></code> CPU <code class="docutils literal notranslate"><span class="pre">sensordata</span></code> Max Err</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Cartpole-Swingup</span></code></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">/</span> <span class="pre">1</span> <span class="pre">/</span> <span class="pre">6</span> <span class="pre">/</span> <span class="pre">86</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.15e-09</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.15e-09</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Lift-Cube-Yam</span></code></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">14</span> <span class="pre">/</span> <span class="pre">7</span> <span class="pre">/</span> <span class="pre">58</span> <span class="pre">/</span> <span class="pre">1611</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.34e-04</span></code> (<code class="docutils literal notranslate"><span class="pre">MAE</span> <span class="pre">3.52e-06</span></code>)</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.15e-04</span></code> (<code class="docutils literal notranslate"><span class="pre">MAE</span> <span class="pre">3.92e-06</span></code>)</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Velocity-Flat-Unitree-Go1</span></code></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">18</span> <span class="pre">/</span> <span class="pre">12</span> <span class="pre">/</span> <span class="pre">44</span> <span class="pre">/</span> <span class="pre">1275</span></code></p></td>
+<td class="text-center"><p><strong><code class="docutils literal notranslate"><span class="pre">1.25e-08</span></code></strong></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.22e-07</span></code></p></td>
+<td class="text-center"><p><strong><code class="docutils literal notranslate"><span class="pre">8.84e-05</span></code></strong></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.91e-02</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Velocity-Flat-Unitree-G1</span></code></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">35</span> <span class="pre">/</span> <span class="pre">29</span> <span class="pre">/</span> <span class="pre">69</span> <span class="pre">/</span> <span class="pre">3035</span></code></p></td>
+<td class="text-center"><p><strong><code class="docutils literal notranslate"><span class="pre">4.05e-08</span></code></strong></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2.75e-07</span></code></p></td>
+<td class="text-center"><p><strong><code class="docutils literal notranslate"><span class="pre">4.47e-05</span></code></strong></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3.51e-03</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Because <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code> maintains compensated 2/3-word float32 precision planes across mass, constraint, and integration stages, its single-step <code class="docutils literal notranslate"><span class="pre">qpos</span></code> and <code class="docutils literal notranslate"><span class="pre">sensordata</span></code> outputs on <code class="docutils literal notranslate"><span class="pre">Unitree-Go1</span></code> and <code class="docutils literal notranslate"><span class="pre">Unitree-G1</span></code> are <strong>7×–216× closer to C <code class="docutils literal notranslate"><span class="pre">float64</span></code> MuJoCo</strong> than <code class="docutils literal notranslate"><span class="pre">mjwarp</span></code> float32 CPU.</p>
+</section>
+<section id="multi-step-closed-loop-managerbasedrlenv-rollout-parity-num-envs-8">
+<h3>2.2 Multi-Step Closed-Loop <code class="docutils literal notranslate"><span class="pre">ManagerBasedRlEnv</span></code> Rollout Parity (<code class="docutils literal notranslate"><span class="pre">num_envs=8</span></code>)<a class="headerlink" href="#multi-step-closed-loop-managerbasedrlenv-rollout-parity-num-envs-8" title="Link to this heading">#</a></h3>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head text-left"><p>Task</p></th>
+<th class="head text-center"><p>Horizon (Env Steps / Substeps)</p></th>
+<th class="head text-center"><p>Mean <code class="docutils literal notranslate"><span class="pre">actor_obs</span></code> MAE</p></th>
+<th class="head text-center"><p>Mean <code class="docutils literal notranslate"><span class="pre">reward</span></code> MAE</p></th>
+<th class="head text-center"><p>Final <code class="docutils literal notranslate"><span class="pre">xpos</span></code> Max Drift (m)</p></th>
+<th class="head text-center"><p>Termination Agreement</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">25</span> <span class="pre">/</span> <span class="pre">125</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4.17e-07</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2.86e-09</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.16e-06</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">100.0%</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Lift-Cube-Yam</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">25</span> <span class="pre">/</span> <span class="pre">100</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4.27e-04</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2.14e-09</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">7.39e-03</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">100.0%</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Velocity-Flat-Unitree-Go1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">20</span> <span class="pre">/</span> <span class="pre">80</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.72e-06</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">8.03e-08</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">7.45e-07</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">100.0%</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Velocity-Flat-Unitree-G1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">5</span> <span class="pre">/</span> <span class="pre">20</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">7.41e-07</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">5.59e-08</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.79e-07</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">100.0%</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="latency-throughput-sweep-cpu-mjwarp-cpu-c-mujoco-8-thread-rollout-apple-metal">
+<h3>2.3 Latency &amp; Throughput Sweep (<code class="docutils literal notranslate"><span class="pre">CPU</span> <span class="pre">mjwarp</span></code>, <code class="docutils literal notranslate"><span class="pre">CPU</span> <span class="pre">C-MuJoCo</span> <span class="pre">8-Thread</span> <span class="pre">Rollout</span></code>, <code class="docutils literal notranslate"><span class="pre">Apple</span> <span class="pre">Metal</span></code>)<a class="headerlink" href="#latency-throughput-sweep-cpu-mjwarp-cpu-c-mujoco-8-thread-rollout-apple-metal" title="Link to this heading">#</a></h3>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head text-left"><p>Task</p></th>
+<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">num_envs</span></code></p></th>
+<th class="head text-center"><p>CPU <code class="docutils literal notranslate"><span class="pre">mjwarp</span></code> Env Step (ms)</p></th>
+<th class="head text-center"><p>Metal Env Step (ms)</p></th>
+<th class="head text-center"><p>CPU <code class="docutils literal notranslate"><span class="pre">mjwarp</span></code> Substep (ms)</p></th>
+<th class="head text-center"><p>C <code class="docutils literal notranslate"><span class="pre">rollout</span></code> 8T Substep (ms)</p></th>
+<th class="head text-center"><p>Metal Substep (ms)</p></th>
+<th class="head text-center"><p>Metal Pure Sim World-Steps/s</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">8.36</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">408.40</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.34</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.003</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">67.34</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">14.9</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">16</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">7.93</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">439.72</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.26</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.025</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">66.76</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">239.7</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">64</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">9.09</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1191.80</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.63</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.032</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">67.85</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">943.2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">256</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">11.22</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1409.62</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.79</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.065</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">75.16</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3,406.1</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1024</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">20.04</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1897.81</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3.24</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.214</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">214.09</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4,783.0</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4096</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">55.72</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4070.04</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">8.82</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.787</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">302.54</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">13,538.7</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Lift-Cube-Yam</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">19.97</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2608.45</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3.72</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.021</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">463.42</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2.2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Lift-Cube-Yam</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">16</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">29.57</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">6423.80</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">6.12</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.057</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1123.32</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">14.2</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Lift-Cube-Yam</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">64</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">60.72</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">6083.34</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">13.02</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.200</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">959.44</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">66.7</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Lift-Cube-Yam</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">128</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">100.73</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">5491.92</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">21.61</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.353</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">982.61</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">130.3</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Unitree-Go1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">20.06</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4397.26</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3.44</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.085</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1072.88</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.9</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Unitree-Go1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">16</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">61.46</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">10742.73</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">13.87</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.222</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2272.15</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">7.0</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Unitree-Go1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">64</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">206.17</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">17081.96</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">45.32</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.689</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2872.26</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">22.3</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Unitree-G1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">18.91</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">19831.97</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3.26</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.048</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">6188.46</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.2</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Unitree-G1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">8</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">21.21</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">53914.47</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3.85</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.113</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">6524.88</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1.2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Unitree-G1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">16</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">26.85</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">57953.31</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4.40</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0.149</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">8195.30</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2.0</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="end-to-end-rsl-rl-ppo-training-iteration-a-b">
+<h3>2.4 End-to-End <code class="docutils literal notranslate"><span class="pre">RSL-RL</span></code> PPO Training Iteration A/B<a class="headerlink" href="#end-to-end-rsl-rl-ppo-training-iteration-a-b" title="Link to this heading">#</a></h3>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head text-left"><p>Task</p></th>
+<th class="head text-center"><p><code class="docutils literal notranslate"><span class="pre">num_envs</span> <span class="pre">×</span> <span class="pre">steps</span></code></p></th>
+<th class="head text-center"><p>CPU PPO Iter (ms)</p></th>
+<th class="head text-center"><p>CPU Transitions/s</p></th>
+<th class="head text-center"><p>Metal (<code class="docutils literal notranslate"><span class="pre">mps</span></code>) PPO Iter (ms)</p></th>
+<th class="head text-center"><p>Metal Transitions/s</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">256</span> <span class="pre">×</span> <span class="pre">8</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">161.6</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">12,671.9</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4,426.7</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">462.6</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Cartpole-Swingup</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1024</span> <span class="pre">×</span> <span class="pre">8</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">270.3</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">30,307.5</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">5,743.8</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1,426.2</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Mjlab-Lift-Cube-Yam</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">64</span> <span class="pre">×</span> <span class="pre">4</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">373.3</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">685.7</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">14,942.1</span></code></p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">17.1</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+<hr class="docutils" />
+<section id="bottleneck-diagnosis-next-step-roadmap-for-mujoco-mac-metal">
+<h2>3. Bottleneck Diagnosis &amp; Next-Step Roadmap for <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code><a class="headerlink" href="#bottleneck-diagnosis-next-step-roadmap-for-mujoco-mac-metal" title="Link to this heading">#</a></h2>
+<p>Running <code class="docutils literal notranslate"><span class="pre">mjlab</span></code> as a macro-benchmark exposed three concrete architectural bottlenecks in <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code> that explain the current latency gap despite near-<code class="docutils literal notranslate"><span class="pre">float64</span></code> accuracy:</p>
+<ol class="arabic simple">
+<li><p><strong>Per-substep Python/MPS launch &amp; transactional rollback floor (<code class="docutils literal notranslate"><span class="pre">~67</span> <span class="pre">ms</span></code> per <code class="docutils literal notranslate"><span class="pre">step(1)</span></code> even at <code class="docutils literal notranslate"><span class="pre">B=1,</span> <span class="pre">nv=2</span></code>)</strong>:</p>
+<ul class="simple">
+<li><p>On <code class="docutils literal notranslate"><span class="pre">Cartpole-Swingup</span></code>, <code class="docutils literal notranslate"><span class="pre">pure_sim_substep_ms</span></code> stays nearly flat from <code class="docutils literal notranslate"><span class="pre">B=1</span></code> (<code class="docutils literal notranslate"><span class="pre">67.3</span> <span class="pre">ms</span></code>) to <code class="docutils literal notranslate"><span class="pre">B=256</span></code> (<code class="docutils literal notranslate"><span class="pre">75.2</span> <span class="pre">ms</span></code>), proving that small-model latency is dominated by Python-side per-stage MPS kernel dispatch, <code class="docutils literal notranslate"><span class="pre">OperationPlan</span></code> ownership checks, compensated precision passes (<code class="docutils literal notranslate"><span class="pre">_qacc_low_for_sensor</span></code>), and full per-step rollback/history clones (<code class="docutils literal notranslate"><span class="pre">_record_accepted_step</span></code>).</p></li>
+<li><p>Adding a fused <strong>“RL fast-step” mode</strong> in <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code> (encoding the substep pipeline into a single Metal command buffer without per-step Python ownership ledgers or rollback clones, plus multi-substep <code class="docutils literal notranslate"><span class="pre">step(decimation)</span></code> for <code class="docutils literal notranslate"><span class="pre">BuiltinMotorActuator</span></code> tasks) directly targets this <code class="docutils literal notranslate"><span class="pre">~67</span> <span class="pre">ms</span></code> floor.</p></li>
+</ul>
+</li>
+<li><p><strong>Uncompacted static candidate constraint rows (<code class="docutils literal notranslate"><span class="pre">nr</span> <span class="pre">=</span> <span class="pre">1,275–3,035</span></code>) and <code class="docutils literal notranslate"><span class="pre">O(nr²)</span></code> debug workspace</strong>:</p>
+<ul class="simple">
+<li><p>Robot URDF/MJCF scenes without exhaustive pairwise <code class="docutils literal notranslate"><span class="pre">&lt;exclude&gt;</span></code> tags produce hundreds of candidate geom pairs (<code class="docutils literal notranslate"><span class="pre">Yam</span></code>: <code class="docutils literal notranslate"><span class="pre">nr=1,611</span></code>; <code class="docutils literal notranslate"><span class="pre">Go1</span></code>: <code class="docutils literal notranslate"><span class="pre">nr=1,275</span></code>; <code class="docutils literal notranslate"><span class="pre">G1</span></code>: <code class="docutils literal notranslate"><span class="pre">nr=3,035</span></code>). Currently, <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code> sweeps all <code class="docutils literal notranslate"><span class="pre">nr</span></code> candidate rows per Newton/implicitfast iteration on one thread per world even when <code class="docutils literal notranslate"><span class="pre">&lt;25</span></code> contact rows are active, and allocates a <code class="docutils literal notranslate"><span class="pre">B</span> <span class="pre">×</span> <span class="pre">nr</span> <span class="pre">×</span> <span class="pre">nr</span></code> <code class="docutils literal notranslate"><span class="pre">workspace_debug</span></code> matrix (which also overflows <code class="docutils literal notranslate"><span class="pre">int32</span></code> indexing on <code class="docutils literal notranslate"><span class="pre">600</span></code>-geom procedural <code class="docutils literal notranslate"><span class="pre">Rough</span></code> terrains).</p></li>
+<li><p>Adding <strong>post-broadphase active-contact compaction (<code class="docutils literal notranslate"><span class="pre">njmax</span></code>)</strong> and removing eager <code class="docutils literal notranslate"><span class="pre">O(nr²)</span></code> debug workspace allocation will cut <code class="docutils literal notranslate"><span class="pre">Yam</span></code>/<code class="docutils literal notranslate"><span class="pre">Go1</span></code>/<code class="docutils literal notranslate"><span class="pre">G1</span></code> solver work by <code class="docutils literal notranslate"><span class="pre">50×–100×</span></code> and unlock <code class="docutils literal notranslate"><span class="pre">Rough</span></code> terrain tasks.</p></li>
+</ul>
+</li>
+<li><p><strong>Lightweight post-step kinematics refresh &amp; batched model constants</strong>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ManagerBasedRlEnv.step()</span></code> currently calls <code class="docutils literal notranslate"><span class="pre">sim.forward()</span></code> (<code class="docutils literal notranslate"><span class="pre">forward_skip()</span></code>) after the <code class="docutils literal notranslate"><span class="pre">decimation</span></code> loop to refresh body/site poses, incurring an extra full constraint solve per env step when only <code class="docutils literal notranslate"><span class="pre">mj_kinematics</span></code> + <code class="docutils literal notranslate"><span class="pre">mj_comPos</span></code> are needed.</p></li>
+<li><p>Supporting per-world batched model constants (<code class="docutils literal notranslate"><span class="pre">geom_friction</span></code>, <code class="docutils literal notranslate"><span class="pre">body_mass</span></code>, <code class="docutils literal notranslate"><span class="pre">dof_armature</span></code>) inside <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code> will enable heterogeneous domain randomization (<code class="docutils literal notranslate"><span class="pre">dr.*</span></code>) across parallel environments.</p></li>
+</ul>
+</li>
+</ol>
+</section>
+</section>
+
+
+                </article>
+              
+
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <div class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+  <div class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> Contents
+  </div>
+  <nav class="bd-toc-nav page-toc">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#architecture-overview">1. Architecture Overview</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#full-a-b-benchmark-results-apple-m1-max-32-gb">2. Full A/B Benchmark Results (Apple M1 Max, 32 GB)</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#single-substep-oracle-parity-num-envs-8-vs-c-float64-mujoco-mj-step">2.1 Single-Substep Oracle Parity (<code class="docutils literal notranslate"><span class="pre">num_envs=8</span></code> vs. C <code class="docutils literal notranslate"><span class="pre">float64</span></code> <code class="docutils literal notranslate"><span class="pre">mujoco.mj_step</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-step-closed-loop-managerbasedrlenv-rollout-parity-num-envs-8">2.2 Multi-Step Closed-Loop <code class="docutils literal notranslate"><span class="pre">ManagerBasedRlEnv</span></code> Rollout Parity (<code class="docutils literal notranslate"><span class="pre">num_envs=8</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#latency-throughput-sweep-cpu-mjwarp-cpu-c-mujoco-8-thread-rollout-apple-metal">2.3 Latency &amp; Throughput Sweep (<code class="docutils literal notranslate"><span class="pre">CPU</span> <span class="pre">mjwarp</span></code>, <code class="docutils literal notranslate"><span class="pre">CPU</span> <span class="pre">C-MuJoCo</span> <span class="pre">8-Thread</span> <span class="pre">Rollout</span></code>, <code class="docutils literal notranslate"><span class="pre">Apple</span> <span class="pre">Metal</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#end-to-end-rsl-rl-ppo-training-iteration-a-b">2.4 End-to-End <code class="docutils literal notranslate"><span class="pre">RSL-RL</span></code> PPO Training Iteration A/B</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bottleneck-diagnosis-next-step-roadmap-for-mujoco-mac-metal">3. Bottleneck Diagnosis &amp; Next-Step Roadmap for <code class="docutils literal notranslate"><span class="pre">mujoco-mac-metal</span></code></a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+<div class="bd-footer-content__inner container">
+  
+  <div class="footer-item">
+    
+<p class="component-author">
+By The mjlab Developers
+</p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+
+  <p class="copyright">
+    
+      © Copyright 2025, The mjlab Developers.
+      <br/>
+    
+  </p>
+
+  </div>
+  
+  <div class="footer-item">
+    <p class="last-updated">
+  Last updated on Nov 30, 2026.
+  <br/>
+</p>
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+</div>
+          </footer>
+        
+
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script src="_static/scripts/bootstrap.js?digest=dfe6caa3a7d634c4db9b"></script>
+<script src="_static/scripts/pydata-sphinx-theme.js?digest=dfe6caa3a7d634c4db9b"></script>
+
+  <footer class="bd-footer">
+  </footer>
+  </body>
+</html>

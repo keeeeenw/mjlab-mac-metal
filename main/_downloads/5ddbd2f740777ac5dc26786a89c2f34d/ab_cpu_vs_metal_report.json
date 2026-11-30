@@ -1,0 +1,1139 @@
+{
+  "hardware": {
+    "chip": "Apple M1 Max",
+    "memory_gb": 32.0,
+    "os": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.10",
+    "mujoco": "3.10.0",
+    "torch": "2.9.1",
+    "mps_fallback_env": "0"
+  },
+  "model_diagnostics": {
+    "Mjlab-Cartpole-Swingup": {
+      "nq": 2,
+      "nv": 2,
+      "nu": 1,
+      "nbody": 5,
+      "ngeom": 6,
+      "nsensor": 0,
+      "nsensordata": 0,
+      "integrator": "mjINT_IMPLICITFAST",
+      "cone": "mjCONE_PYRAMIDAL",
+      "solver": "mjSOL_NEWTON",
+      "metal_profile": "integrated_implicitfast_v1",
+      "lowered_npairs": 8,
+      "lowered_nslots": 20,
+      "lowered_nr": 86,
+      "jacobian_kind": "dense"
+    },
+    "Mjlab-Lift-Cube-Yam": {
+      "nq": 15,
+      "nv": 14,
+      "nu": 7,
+      "nbody": 19,
+      "ngeom": 58,
+      "nsensor": 2,
+      "nsensordata": 4,
+      "integrator": "mjINT_IMPLICITFAST",
+      "cone": "mjCONE_ELLIPTIC",
+      "solver": "mjSOL_NEWTON",
+      "metal_profile": "integrated_implicitfast_v1",
+      "lowered_npairs": 230,
+      "lowered_nslots": 382,
+      "lowered_nr": 1611,
+      "jacobian_kind": "dense"
+    },
+    "Mjlab-Velocity-Flat-Unitree-Go1": {
+      "nq": 19,
+      "nv": 18,
+      "nu": 12,
+      "nbody": 15,
+      "ngeom": 44,
+      "nsensor": 13,
+      "nsensordata": 31,
+      "integrator": "mjINT_IMPLICITFAST",
+      "cone": "mjCONE_ELLIPTIC",
+      "solver": "mjSOL_NEWTON",
+      "metal_profile": "integrated_implicitfast_v1",
+      "lowered_npairs": 384,
+      "lowered_nslots": 655,
+      "lowered_nr": 1275,
+      "jacobian_kind": "dense"
+    },
+    "Mjlab-Velocity-Flat-Unitree-G1": {
+      "nq": 36,
+      "nv": 35,
+      "nu": 29,
+      "nbody": 32,
+      "ngeom": 69,
+      "nsensor": 11,
+      "nsensordata": 27,
+      "integrator": "mjINT_IMPLICITFAST",
+      "cone": "mjCONE_PYRAMIDAL",
+      "solver": "mjSOL_NEWTON",
+      "metal_profile": "integrated_implicitfast_v1",
+      "lowered_npairs": 502,
+      "lowered_nslots": 942,
+      "lowered_nr": 3035,
+      "jacobian_kind": "dense"
+    }
+  },
+  "accuracy": {
+    "Mjlab-Cartpole-Swingup": {
+      "single_substep_vs_oracle": {
+        "metal_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 1.1536776117759828e-09,
+            "mae": 3.5425842576271294e-10
+          },
+          "qvel": {
+            "max": 1.1059632973320355e-08,
+            "mae": 3.5571710184153648e-09
+          },
+          "qacc": {
+            "max": 1.3192248116133953e-07,
+            "mae": 4.094248513136778e-08
+          },
+          "xpos_m": {
+            "max": 1.1536776117759828e-09,
+            "mae": 5.332264785967711e-11
+          },
+          "sensordata": {
+            "max": 0.0,
+            "mae": 0.0
+          }
+        },
+        "cpu_mjwarp_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 1.1536776117759828e-09,
+            "mae": 3.5509552590018423e-10
+          },
+          "qvel": {
+            "max": 3.8415282205273016e-09,
+            "mae": 1.2787716842531838e-09
+          },
+          "qacc": {
+            "max": 4.3124370030511727e-07,
+            "mae": 1.2181664122562497e-07
+          },
+          "xpos_m": {
+            "max": 1.1536776117759828e-09,
+            "mae": 5.3545874563002785e-11
+          },
+          "sensordata": {
+            "max": 0.0,
+            "mae": 0.0
+          }
+        },
+        "metal_vs_cpu_mjwarp": {
+          "qpos": {
+            "max": 4.656612873077393e-10,
+            "mae": 2.9103830456733704e-11
+          },
+          "qvel": {
+            "max": 1.4901161193847656e-08,
+            "mae": 4.270987119525671e-09
+          },
+          "qacc": {
+            "max": 4.76837158203125e-07,
+            "mae": 9.592622518539429e-08
+          },
+          "xpos_m": {
+            "max": 4.656612873077393e-10,
+            "mae": 7.761021455128988e-12
+          },
+          "sensordata": {
+            "max": 0.0,
+            "mae": 0.0
+          }
+        }
+      },
+      "multistep_env_rollout": {
+        "num_envs": 8,
+        "env_steps": 25,
+        "decimation": 5,
+        "total_physics_substeps": 125,
+        "step_1": {
+          "step": 1,
+          "physics_substeps": 5,
+          "qpos_max": 1.862645149230957e-09,
+          "qpos_mae": 9.174527804134414e-10,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 5.960464477539063e-08,
+          "qvel_mae": 2.680462785065174e-08,
+          "xpos_m_max": 1.862645149230957e-09,
+          "actor_obs_max": 5.960464477539063e-08,
+          "actor_obs_mae": 1.2555664952174084e-08,
+          "reward_max": 3.725290298461914e-09,
+          "reward_mae": 4.656612873077393e-10
+        },
+        "step_5": {
+          "step": 5,
+          "physics_substeps": 25,
+          "qpos_max": 3.725290298461914e-08,
+          "qpos_mae": 1.210719347000122e-08,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 1.7881393432617188e-07,
+          "qvel_mae": 7.82310962677002e-08,
+          "xpos_m_max": 2.60770320892334e-08,
+          "actor_obs_max": 1.7881393432617188e-07,
+          "actor_obs_mae": 3.7625433435550804e-08,
+          "reward_max": 3.725290298461914e-09,
+          "reward_mae": 4.656612873077393e-10
+        },
+        "final_step": {
+          "step": 25,
+          "physics_substeps": 125,
+          "qpos_max": 1.9073486328125e-06,
+          "qpos_mae": 8.121132850646973e-07,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 2.384185791015625e-06,
+          "qvel_mae": 1.2136861187173054e-06,
+          "xpos_m_max": 1.1622905731201172e-06,
+          "actor_obs_max": 2.384185791015625e-06,
+          "actor_obs_mae": 8.429160516243428e-07,
+          "reward_max": 2.3283064365386963e-08,
+          "reward_mae": 9.89530235528946e-09
+        },
+        "trajectory_mean_actor_obs_mae": 4.1736981415851914e-07,
+        "trajectory_mean_reward_mae": 2.861620487237815e-09,
+        "termination_agreement_rate": 1.0
+      }
+    },
+    "Mjlab-Lift-Cube-Yam": {
+      "single_substep_vs_oracle": {
+        "metal_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 0.00013403890568053356,
+            "mae": 3.520560296515046e-06
+          },
+          "qvel": {
+            "max": 0.026807632124494885,
+            "mae": 0.0007543030088734906
+          },
+          "qacc": {
+            "max": 7.198480775635517,
+            "mae": 0.1841151704763038
+          },
+          "xpos_m": {
+            "max": 7.322466675400985e-05,
+            "mae": 1.2541497989622813e-06
+          },
+          "sensordata": {
+            "max": 0.0,
+            "mae": 0.0
+          }
+        },
+        "cpu_mjwarp_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 0.00011549612031447158,
+            "mae": 3.917100423299914e-06
+          },
+          "qvel": {
+            "max": 0.023099162595604295,
+            "mae": 0.0008392845088668573
+          },
+          "qacc": {
+            "max": 6.237351125664588,
+            "mae": 0.2061889419950535
+          },
+          "xpos_m": {
+            "max": 6.06506856400818e-05,
+            "mae": 1.3399525806850549e-06
+          },
+          "sensordata": {
+            "max": 0.0,
+            "mae": 0.0
+          }
+        },
+        "metal_vs_cpu_mjwarp": {
+          "qpos": {
+            "max": 0.00015247799456119537,
+            "mae": 7.335381084772052e-06
+          },
+          "qvel": {
+            "max": 0.030495524406433105,
+            "mae": 0.0015718840963277866
+          },
+          "qacc": {
+            "max": 8.18878173828125,
+            "mae": 0.384962050044643
+          },
+          "xpos_m": {
+            "max": 8.32974910736084e-05,
+            "mae": 2.558908573098307e-06
+          },
+          "sensordata": {
+            "max": 0.0,
+            "mae": 0.0
+          }
+        }
+      },
+      "multistep_env_rollout": {
+        "num_envs": 8,
+        "env_steps": 25,
+        "decimation": 4,
+        "total_physics_substeps": 100,
+        "step_1": {
+          "step": 1,
+          "physics_substeps": 4,
+          "qpos_max": 2.384185791015625e-07,
+          "qpos_mae": 1.981758579461257e-08,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 7.152557373046875e-07,
+          "qvel_mae": 8.492653336134026e-08,
+          "xpos_m_max": 2.384185791015625e-07,
+          "actor_obs_max": 7.152557373046875e-07,
+          "actor_obs_mae": 5.3811980649243196e-08,
+          "reward_max": 1.1175870895385742e-08,
+          "reward_mae": 2.7939677238464355e-09
+        },
+        "step_5": {
+          "step": 5,
+          "physics_substeps": 20,
+          "qpos_max": 0.07578235119581223,
+          "qpos_mae": 0.003779538907110691,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 4.470057487487793,
+          "qvel_mae": 0.14965108036994934,
+          "xpos_m_max": 0.004456162452697754,
+          "actor_obs_max": 0.004456162452697754,
+          "actor_obs_mae": 0.0003729697491507977,
+          "reward_max": 1.862645149230957e-09,
+          "reward_mae": 4.0745362639427185e-10
+        },
+        "final_step": {
+          "step": 25,
+          "physics_substeps": 100,
+          "qpos_max": 0.01361173391342163,
+          "qpos_mae": 0.0009343096753582358,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 9.263460015063174e-06,
+          "qvel_mae": 4.5583550445371657e-07,
+          "xpos_m_max": 0.007392585277557373,
+          "actor_obs_max": 0.007392585277557373,
+          "actor_obs_mae": 0.0005000687669962645,
+          "reward_max": 1.3154931366443634e-08,
+          "reward_mae": 2.3037500795908272e-09
+        },
+        "trajectory_mean_actor_obs_mae": 0.00042655744651341363,
+        "trajectory_mean_reward_mae": 2.1433879737742244e-09,
+        "termination_agreement_rate": 1.0
+      }
+    },
+    "Mjlab-Velocity-Flat-Unitree-Go1": {
+      "single_substep_vs_oracle": {
+        "metal_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 1.2485430855857516e-08,
+            "mae": 2.5415727279341027e-09
+          },
+          "qvel": {
+            "max": 2.050727941682595e-06,
+            "mae": 3.891871885817811e-07
+          },
+          "qacc": {
+            "max": 0.0005750358845943992,
+            "mae": 0.0001287087804743431
+          },
+          "xpos_m": {
+            "max": 1.4574746076689848e-08,
+            "mae": 3.3025070122557986e-09
+          },
+          "sensordata": {
+            "max": 8.836758982511128e-05,
+            "mae": 5.793364506016688e-06
+          }
+        },
+        "cpu_mjwarp_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 1.2195470663368957e-07,
+            "mae": 1.8429735944963927e-08
+          },
+          "qvel": {
+            "max": 2.530663107003228e-05,
+            "mae": 4.0766009821411255e-06
+          },
+          "qacc": {
+            "max": 0.007311276564486491,
+            "mae": 0.0011516905328635032
+          },
+          "xpos_m": {
+            "max": 5.581021927936192e-08,
+            "mae": 8.79462413207655e-09
+          },
+          "sensordata": {
+            "max": 0.019102831937672704,
+            "mae": 0.0003295233354889304
+          }
+        },
+        "metal_vs_cpu_mjwarp": {
+          "qpos": {
+            "max": 1.210719347000122e-07,
+            "mae": 1.8048683015972768e-08
+          },
+          "qvel": {
+            "max": 2.5063753128051758e-05,
+            "mae": 4.0390316118848405e-06
+          },
+          "qacc": {
+            "max": 0.00726318359375,
+            "mae": 0.0010893452498647901
+          },
+          "xpos_m": {
+            "max": 5.960464477539063e-08,
+            "mae": 8.23476713978582e-09
+          },
+          "sensordata": {
+            "max": 0.019107818603515625,
+            "mae": 0.00032918053177361856
+          }
+        }
+      },
+      "multistep_env_rollout": {
+        "num_envs": 8,
+        "env_steps": 20,
+        "decimation": 4,
+        "total_physics_substeps": 80,
+        "step_1": {
+          "step": 1,
+          "physics_substeps": 4,
+          "qpos_max": 1.996755599975586e-06,
+          "qpos_mae": 1.025957629963159e-07,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 3.0428171157836914e-05,
+          "qvel_mae": 1.849952695920365e-06,
+          "xpos_m_max": 1.7881393432617188e-07,
+          "actor_obs_max": 3.0428171157836914e-05,
+          "actor_obs_mae": 7.338374530263536e-07,
+          "reward_max": 8.288770914077759e-08,
+          "reward_mae": 3.009336069226265e-08
+        },
+        "step_5": {
+          "step": 5,
+          "physics_substeps": 20,
+          "qpos_max": 7.450580596923828e-07,
+          "qpos_mae": 8.05774007517357e-08,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 1.2010335922241211e-05,
+          "qvel_mae": 1.4404553212443716e-06,
+          "xpos_m_max": 3.7997961044311523e-07,
+          "actor_obs_max": 1.1920928955078125e-05,
+          "actor_obs_mae": 5.743701763094577e-07,
+          "reward_max": 3.3527612686157227e-08,
+          "reward_mae": 1.3504177331924438e-08
+        },
+        "final_step": {
+          "step": 20,
+          "physics_substeps": 80,
+          "qpos_max": 2.6226043701171875e-06,
+          "qpos_mae": 4.679352230141376e-07,
+          "root_quat_rad_max": 0.0006905339541845024,
+          "qvel_max": 2.4437904357910156e-05,
+          "qvel_mae": 4.789754711964633e-06,
+          "xpos_m_max": 7.450580596923828e-07,
+          "actor_obs_max": 2.4437904357910156e-05,
+          "actor_obs_mae": 1.9740812149393605e-06,
+          "reward_max": 2.905726432800293e-07,
+          "reward_mae": 1.0291114449501038e-07
+        },
+        "trajectory_mean_actor_obs_mae": 1.717947917256879e-06,
+        "trajectory_mean_reward_mae": 8.030619937926531e-08,
+        "termination_agreement_rate": 1.0
+      }
+    },
+    "Mjlab-Velocity-Flat-Unitree-G1": {
+      "single_substep_vs_oracle": {
+        "metal_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 4.046581643726843e-08,
+            "mae": 2.9917018010027336e-09
+          },
+          "qvel": {
+            "max": 7.959052836348235e-06,
+            "mae": 4.1239888018487937e-07
+          },
+          "qacc": {
+            "max": 0.0001985331521154876,
+            "mae": 1.4567134162362026e-05
+          },
+          "xpos_m": {
+            "max": 5.774337807906704e-08,
+            "mae": 5.701603116788687e-09
+          },
+          "sensordata": {
+            "max": 4.468255093570406e-05,
+            "mae": 9.189485085933702e-07
+          }
+        },
+        "cpu_mjwarp_vs_c_mujoco_f64": {
+          "qpos": {
+            "max": 2.7541619434818393e-07,
+            "mae": 1.9434840420021894e-08
+          },
+          "qvel": {
+            "max": 5.504226067633983e-05,
+            "mae": 3.816837829331866e-06
+          },
+          "qacc": {
+            "max": 0.018674635594689626,
+            "mae": 0.0013262588803928067
+          },
+          "xpos_m": {
+            "max": 1.6638048738748523e-07,
+            "mae": 1.7938000488407732e-08
+          },
+          "sensordata": {
+            "max": 0.0035065312895312672,
+            "mae": 5.0445790784517325e-05
+          }
+        },
+        "metal_vs_cpu_mjwarp": {
+          "qpos": {
+            "max": 2.738088369369507e-07,
+            "mae": 1.8459137625844353e-08
+          },
+          "qvel": {
+            "max": 5.472823977470398e-05,
+            "mae": 3.666629657215838e-06
+          },
+          "qacc": {
+            "max": 0.018676280975341797,
+            "mae": 0.0013259052698101315
+          },
+          "xpos_m": {
+            "max": 1.7881393432617188e-07,
+            "mae": 1.617020946772148e-08
+          },
+          "sensordata": {
+            "max": 0.003509521484375,
+            "mae": 5.058409038206769e-05
+          }
+        }
+      },
+      "multistep_env_rollout": {
+        "num_envs": 8,
+        "env_steps": 5,
+        "decimation": 4,
+        "total_physics_substeps": 20,
+        "step_1": {
+          "step": 1,
+          "physics_substeps": 4,
+          "qpos_max": 2.086162567138672e-07,
+          "qpos_mae": 2.140574650866256e-08,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 3.814697265625e-05,
+          "qvel_mae": 2.2956419343245216e-06,
+          "xpos_m_max": 2.0116567611694336e-07,
+          "actor_obs_max": 3.814697265625e-05,
+          "actor_obs_mae": 8.177325980796013e-07,
+          "reward_max": 3.818422555923462e-08,
+          "reward_mae": 1.4784745872020721e-08
+        },
+        "step_5": {
+          "step": 5,
+          "physics_substeps": 20,
+          "qpos_max": 1.6009435057640076e-06,
+          "qpos_mae": 7.446051597526093e-08,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 0.00017917156219482422,
+          "qvel_mae": 2.77483809441037e-06,
+          "xpos_m_max": 1.7881393432617188e-07,
+          "actor_obs_max": 0.00017917156219482422,
+          "actor_obs_mae": 1.0071966016766964e-06,
+          "reward_max": 1.564621925354004e-07,
+          "reward_mae": 4.0978193283081055e-08
+        },
+        "final_step": {
+          "step": 5,
+          "physics_substeps": 20,
+          "qpos_max": 1.6009435057640076e-06,
+          "qpos_mae": 7.446051597526093e-08,
+          "root_quat_rad_max": 0.0,
+          "qvel_max": 0.00017917156219482422,
+          "qvel_mae": 2.77483809441037e-06,
+          "xpos_m_max": 1.7881393432617188e-07,
+          "actor_obs_max": 0.00017917156219482422,
+          "actor_obs_mae": 1.0071966016766964e-06,
+          "reward_max": 1.564621925354004e-07,
+          "reward_mae": 4.0978193283081055e-08
+        },
+        "trajectory_mean_actor_obs_mae": 7.413090429508884e-07,
+        "trajectory_mean_reward_mae": 5.5949203670024874e-08,
+        "termination_agreement_rate": 1.0
+      }
+    }
+  },
+  "latency": {
+    "Mjlab-Cartpole-Swingup": [
+      {
+        "num_envs": 1,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 5,
+          "init_and_compile_s": 0.0187,
+          "env_step_ms": 8.357,
+          "env_steps_per_s": 119.7,
+          "effective_physics_world_steps_per_s": 598.3,
+          "pure_sim_substep_ms": 1.338,
+          "pure_sim_world_steps_per_s": 747.4,
+          "c_mujoco_8thread_rollout_substep_ms": 0.003,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 327928.9
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 5,
+          "init_and_compile_s": 1.2068,
+          "env_step_ms": 408.401,
+          "env_steps_per_s": 2.4,
+          "effective_physics_world_steps_per_s": 12.2,
+          "pure_sim_substep_ms": 67.34,
+          "pure_sim_world_steps_per_s": 14.9,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.02,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.02,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 16,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 5,
+          "init_and_compile_s": 0.0171,
+          "env_step_ms": 7.932,
+          "env_steps_per_s": 2017.2,
+          "effective_physics_world_steps_per_s": 10086.2,
+          "pure_sim_substep_ms": 1.256,
+          "pure_sim_world_steps_per_s": 12735.8,
+          "c_mujoco_8thread_rollout_substep_ms": 0.025,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 651122.6
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 5,
+          "init_and_compile_s": 3.1339,
+          "env_step_ms": 439.715,
+          "env_steps_per_s": 36.4,
+          "effective_physics_world_steps_per_s": 181.9,
+          "pure_sim_substep_ms": 66.76,
+          "pure_sim_world_steps_per_s": 239.7,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.018,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.019,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 64,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 64,
+          "decimation": 5,
+          "init_and_compile_s": 0.0186,
+          "env_step_ms": 9.09,
+          "env_steps_per_s": 7040.8,
+          "effective_physics_world_steps_per_s": 35203.9,
+          "pure_sim_substep_ms": 1.634,
+          "pure_sim_world_steps_per_s": 39172.6,
+          "c_mujoco_8thread_rollout_substep_ms": 0.032,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 1980019.3
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 64,
+          "decimation": 5,
+          "init_and_compile_s": 2.4916,
+          "env_step_ms": 1191.802,
+          "env_steps_per_s": 53.7,
+          "effective_physics_world_steps_per_s": 268.5,
+          "pure_sim_substep_ms": 67.851,
+          "pure_sim_world_steps_per_s": 943.2,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.008,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.024,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 256,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 256,
+          "decimation": 5,
+          "init_and_compile_s": 0.0208,
+          "env_step_ms": 11.221,
+          "env_steps_per_s": 22815.2,
+          "effective_physics_world_steps_per_s": 114076.2,
+          "pure_sim_substep_ms": 1.787,
+          "pure_sim_world_steps_per_s": 143286.3,
+          "c_mujoco_8thread_rollout_substep_ms": 0.065,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 3938461.5
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 256,
+          "decimation": 5,
+          "init_and_compile_s": 2.0539,
+          "env_step_ms": 1409.619,
+          "env_steps_per_s": 181.6,
+          "effective_physics_world_steps_per_s": 908.0,
+          "pure_sim_substep_ms": 75.159,
+          "pure_sim_world_steps_per_s": 3406.1,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.008,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.024,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.001
+      },
+      {
+        "num_envs": 1024,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 1024,
+          "decimation": 5,
+          "init_and_compile_s": 0.0271,
+          "env_step_ms": 20.035,
+          "env_steps_per_s": 51110.3,
+          "effective_physics_world_steps_per_s": 255551.3,
+          "pure_sim_substep_ms": 3.235,
+          "pure_sim_world_steps_per_s": 316556.2,
+          "c_mujoco_8thread_rollout_substep_ms": 0.214,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 4793538.4
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 1024,
+          "decimation": 5,
+          "init_and_compile_s": 2.0078,
+          "env_step_ms": 1897.806,
+          "env_steps_per_s": 539.6,
+          "effective_physics_world_steps_per_s": 2697.9,
+          "pure_sim_substep_ms": 214.091,
+          "pure_sim_world_steps_per_s": 4783.0,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.011,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.015,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.001
+      },
+      {
+        "num_envs": 4096,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 4096,
+          "decimation": 5,
+          "init_and_compile_s": 0.0533,
+          "env_step_ms": 55.724,
+          "env_steps_per_s": 73505.7,
+          "effective_physics_world_steps_per_s": 367528.5,
+          "pure_sim_substep_ms": 8.815,
+          "pure_sim_world_steps_per_s": 464647.8,
+          "c_mujoco_8thread_rollout_substep_ms": 0.787,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 5207358.9
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 4096,
+          "decimation": 5,
+          "init_and_compile_s": 2.8291,
+          "env_step_ms": 4070.043,
+          "env_steps_per_s": 1006.4,
+          "effective_physics_world_steps_per_s": 5031.9,
+          "pure_sim_substep_ms": 302.541,
+          "pure_sim_world_steps_per_s": 13538.7,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.014,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.029,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.003
+      }
+    ],
+    "Mjlab-Lift-Cube-Yam": [
+      {
+        "num_envs": 1,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 4,
+          "init_and_compile_s": 0.0437,
+          "env_step_ms": 19.97,
+          "env_steps_per_s": 50.1,
+          "effective_physics_world_steps_per_s": 200.3,
+          "pure_sim_substep_ms": 3.724,
+          "pure_sim_world_steps_per_s": 268.5,
+          "c_mujoco_8thread_rollout_substep_ms": 0.021,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 47713.8
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 4,
+          "init_and_compile_s": 2.6763,
+          "env_step_ms": 2608.453,
+          "env_steps_per_s": 0.4,
+          "effective_physics_world_steps_per_s": 1.5,
+          "pure_sim_substep_ms": 463.42,
+          "pure_sim_world_steps_per_s": 2.2,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.008,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.008,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 16,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 4,
+          "init_and_compile_s": 1.256,
+          "env_step_ms": 29.571,
+          "env_steps_per_s": 541.1,
+          "effective_physics_world_steps_per_s": 2164.3,
+          "pure_sim_substep_ms": 6.119,
+          "pure_sim_world_steps_per_s": 2614.7,
+          "c_mujoco_8thread_rollout_substep_ms": 0.057,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 281331.7
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 4,
+          "init_and_compile_s": 3.7412,
+          "env_step_ms": 6423.804,
+          "env_steps_per_s": 2.5,
+          "effective_physics_world_steps_per_s": 10.0,
+          "pure_sim_substep_ms": 1123.319,
+          "pure_sim_world_steps_per_s": 14.2,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.005,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.005,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 64,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 64,
+          "decimation": 4,
+          "init_and_compile_s": 0.038,
+          "env_step_ms": 60.715,
+          "env_steps_per_s": 1054.1,
+          "effective_physics_world_steps_per_s": 4216.4,
+          "pure_sim_substep_ms": 13.023,
+          "pure_sim_world_steps_per_s": 4914.6,
+          "c_mujoco_8thread_rollout_substep_ms": 0.2,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 319704.5
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 64,
+          "decimation": 4,
+          "init_and_compile_s": 2.837,
+          "env_step_ms": 6083.335,
+          "env_steps_per_s": 10.5,
+          "effective_physics_world_steps_per_s": 42.1,
+          "pure_sim_substep_ms": 959.439,
+          "pure_sim_world_steps_per_s": 66.7,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.01,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.014,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 128,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 128,
+          "decimation": 4,
+          "init_and_compile_s": 0.0522,
+          "env_step_ms": 100.728,
+          "env_steps_per_s": 1270.7,
+          "effective_physics_world_steps_per_s": 5083.0,
+          "pure_sim_substep_ms": 21.607,
+          "pure_sim_world_steps_per_s": 5924.0,
+          "c_mujoco_8thread_rollout_substep_ms": 0.353,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 362812.3
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 128,
+          "decimation": 4,
+          "init_and_compile_s": 2.6782,
+          "env_step_ms": 5491.918,
+          "env_steps_per_s": 23.3,
+          "effective_physics_world_steps_per_s": 93.2,
+          "pure_sim_substep_ms": 982.605,
+          "pure_sim_world_steps_per_s": 130.3,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.018,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.022,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      }
+    ],
+    "Mjlab-Velocity-Flat-Unitree-Go1": [
+      {
+        "num_envs": 1,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 4,
+          "init_and_compile_s": 1.1778,
+          "env_step_ms": 20.058,
+          "env_steps_per_s": 49.9,
+          "effective_physics_world_steps_per_s": 199.4,
+          "pure_sim_substep_ms": 3.441,
+          "pure_sim_world_steps_per_s": 290.6,
+          "c_mujoco_8thread_rollout_substep_ms": 0.085,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 11703.0
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 4,
+          "init_and_compile_s": 3.1523,
+          "env_step_ms": 4397.263,
+          "env_steps_per_s": 0.2,
+          "effective_physics_world_steps_per_s": 0.9,
+          "pure_sim_substep_ms": 1072.878,
+          "pure_sim_world_steps_per_s": 0.9,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.005,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.003,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 16,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 4,
+          "init_and_compile_s": 0.2878,
+          "env_step_ms": 61.455,
+          "env_steps_per_s": 260.4,
+          "effective_physics_world_steps_per_s": 1041.4,
+          "pure_sim_substep_ms": 13.867,
+          "pure_sim_world_steps_per_s": 1153.9,
+          "c_mujoco_8thread_rollout_substep_ms": 0.222,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 72007.9
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 4,
+          "init_and_compile_s": 3.0136,
+          "env_step_ms": 10742.729,
+          "env_steps_per_s": 1.5,
+          "effective_physics_world_steps_per_s": 6.0,
+          "pure_sim_substep_ms": 2272.148,
+          "pure_sim_world_steps_per_s": 7.0,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.006,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.006,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 64,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 64,
+          "decimation": 4,
+          "init_and_compile_s": 0.1067,
+          "env_step_ms": 206.172,
+          "env_steps_per_s": 310.4,
+          "effective_physics_world_steps_per_s": 1241.7,
+          "pure_sim_substep_ms": 45.322,
+          "pure_sim_world_steps_per_s": 1412.1,
+          "c_mujoco_8thread_rollout_substep_ms": 0.689,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 92850.3
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 64,
+          "decimation": 4,
+          "init_and_compile_s": 3.5233,
+          "env_step_ms": 17081.961,
+          "env_steps_per_s": 3.7,
+          "effective_physics_world_steps_per_s": 15.0,
+          "pure_sim_substep_ms": 2872.261,
+          "pure_sim_world_steps_per_s": 22.3,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.012,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.016,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      }
+    ],
+    "Mjlab-Velocity-Flat-Unitree-G1": [
+      {
+        "num_envs": 1,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 4,
+          "init_and_compile_s": 0.5335,
+          "env_step_ms": 18.908,
+          "env_steps_per_s": 52.9,
+          "effective_physics_world_steps_per_s": 211.6,
+          "pure_sim_substep_ms": 3.257,
+          "pure_sim_world_steps_per_s": 307.0,
+          "c_mujoco_8thread_rollout_substep_ms": 0.048,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 20883.3
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 1,
+          "decimation": 4,
+          "init_and_compile_s": 8.9132,
+          "env_step_ms": 19831.972,
+          "env_steps_per_s": 0.1,
+          "effective_physics_world_steps_per_s": 0.2,
+          "pure_sim_substep_ms": 6188.462,
+          "pure_sim_world_steps_per_s": 0.2,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.001,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.001,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 8,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 8,
+          "decimation": 4,
+          "init_and_compile_s": 0.1606,
+          "env_step_ms": 21.206,
+          "env_steps_per_s": 377.3,
+          "effective_physics_world_steps_per_s": 1509.0,
+          "pure_sim_substep_ms": 3.852,
+          "pure_sim_world_steps_per_s": 2077.0,
+          "c_mujoco_8thread_rollout_substep_ms": 0.113,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 71019.1
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 8,
+          "decimation": 4,
+          "init_and_compile_s": 18.7476,
+          "env_step_ms": 53914.468,
+          "env_steps_per_s": 0.1,
+          "effective_physics_world_steps_per_s": 0.6,
+          "pure_sim_substep_ms": 6524.876,
+          "pure_sim_world_steps_per_s": 1.2,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.0,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.001,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      },
+      {
+        "num_envs": 16,
+        "cpu": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 4,
+          "init_and_compile_s": 0.1622,
+          "env_step_ms": 26.845,
+          "env_steps_per_s": 596.0,
+          "effective_physics_world_steps_per_s": 2384.1,
+          "pure_sim_substep_ms": 4.398,
+          "pure_sim_world_steps_per_s": 3637.9,
+          "c_mujoco_8thread_rollout_substep_ms": 0.149,
+          "c_mujoco_8thread_rollout_world_steps_per_s": 107721.4
+        },
+        "metal": {
+          "status": "ok",
+          "num_envs": 16,
+          "decimation": 4,
+          "init_and_compile_s": 20.8161,
+          "env_step_ms": 57953.31,
+          "env_steps_per_s": 0.3,
+          "effective_physics_world_steps_per_s": 1.1,
+          "pure_sim_substep_ms": 8195.303,
+          "pure_sim_world_steps_per_s": 2.0,
+          "c_mujoco_8thread_rollout_substep_ms": null,
+          "c_mujoco_8thread_rollout_world_steps_per_s": null
+        },
+        "metal_speedup_env_step_vs_cpu_mjwarp": 0.0,
+        "metal_speedup_sim_substep_vs_cpu_mjwarp": 0.001,
+        "metal_speedup_sim_substep_vs_c_rollout_8t": 0.0
+      }
+    ]
+  },
+  "ppo_training_ab": [
+    {
+      "task_id": "Mjlab-Cartpole-Swingup",
+      "num_envs": 256,
+      "num_steps_per_env": 8,
+      "cpu": {
+        "ppo_iter_ms": 161.62,
+        "transitions_per_s": 12671.9,
+        "physics_world_steps_per_s": 63359.7
+      },
+      "mps": {
+        "ppo_iter_ms": 4426.7,
+        "transitions_per_s": 462.6,
+        "physics_world_steps_per_s": 2313.2
+      },
+      "metal_speedup_vs_cpu": 0.037
+    },
+    {
+      "task_id": "Mjlab-Cartpole-Swingup",
+      "num_envs": 1024,
+      "num_steps_per_env": 8,
+      "cpu": {
+        "ppo_iter_ms": 270.3,
+        "transitions_per_s": 30307.5,
+        "physics_world_steps_per_s": 151537.7
+      },
+      "mps": {
+        "ppo_iter_ms": 5743.76,
+        "transitions_per_s": 1426.2,
+        "physics_world_steps_per_s": 7131.2
+      },
+      "metal_speedup_vs_cpu": 0.047
+    },
+    {
+      "task_id": "Mjlab-Lift-Cube-Yam",
+      "num_envs": 64,
+      "num_steps_per_env": 4,
+      "cpu": {
+        "ppo_iter_ms": 373.32,
+        "transitions_per_s": 685.7,
+        "physics_world_steps_per_s": 2742.9
+      },
+      "mps": {
+        "ppo_iter_ms": 14942.06,
+        "transitions_per_s": 17.1,
+        "physics_world_steps_per_s": 68.5
+      },
+      "metal_speedup_vs_cpu": 0.025
+    }
+  ]
+}
