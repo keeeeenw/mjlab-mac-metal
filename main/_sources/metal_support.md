@@ -1,6 +1,6 @@
 # Apple Metal Support in `mjlab-mac-metal`
 
-This document describes the architecture, benchmark methodology, full A/B results, and optimization roadmap for running `mjlab` natively on Apple Silicon GPUs (`device="mps"`) via [`mujoco-mac-metal`](https://github.com/keeeeenw/mujoco-mac-metal).
+This document describes the architecture, Metal kernel and runtime optimizations, benchmark methodology, full A/B results, and remaining considerations for running `mjlab` natively on Apple Silicon GPUs (`device="mps"`) via [`mujoco-mac-metal`](https://github.com/keeeeenw/mujoco-mac-metal).
 
 ---
 
@@ -11,79 +11,99 @@ Upstream `mjlab` (`v1.5.3`, MuJoCo `3.10.0`) runs `mujoco_warp` (`mjwarp`) on NV
 - **`src/mjlab/sim/metal_sim.py`**:
   - `select_metal_profile(mj_model)` maps `mjINT_IMPLICITFAST` → `"integrated_implicitfast_v1"`, `mjINT_IMPLICIT` → `"integrated_implicit_v1"`, `mjINT_RK4` → `"integrated_rk4_v1"`, and `mjINT_EULER` → `"integrated_scalable_v1"`.
   - `MetalModelBridge` mirrors `mjwarp.Model` field shapes on `mps` and supports `expand_fields()` for domain-randomization buffers.
-  - `MetalDataBridge` and `MetalTensorProxy` allocate persistent fixed-address MPS tensors (`qpos`, `qvel`, `qacc`, `ctrl`, `xpos`, `xquat`, `xmat`, `site_xpos`, `cvel`, `sensordata`, `qfrc_*`, etc.) so cached slice views inside `BuiltinSensor` and `ContactSensor` remain live across `step()`, `forward()`, and `reset()`.
-  - `MetalSimulationBackend` wraps `mujoco_metal.MetalSimulation`, synchronizes dirty MPS inputs without host readbacks, isolates `MetalSimulation` workspace version counters from `torch.inference_mode()` during `RSL-RL` rollouts, and executes raycast queries on Metal via `MetalRayQueries`.
+  - `MetalDataBridge` packs all 30 simulation tensor views (`qpos`, `qvel`, `qacc`, `ctrl`, `xpos`, `xquat`, `xmat`, `site_xpos`, `cvel`, `sensordata`, `qfrc_*`, etc.) into one contiguous MPS `_arena` updated in a **single SIMD32 `sync_mjlab_bridge` MSL kernel launch**, keeping cached slice views inside `BuiltinSensor` and `ContactSensor` live across `step()`, `forward()`, and `reset()`.
+  - `MetalSimulationBackend` wraps `mujoco_metal.MetalSimulation(..., fast_math=True)`, routes `step()` / `forward()` through `step_fast()` / `forward_fast()`, synchronizes dirty MPS inputs without host readbacks, isolates workspace version counters from `torch.inference_mode()` during `RSL-RL` rollouts, and executes batched raycast queries via a single-launch per-ray `bodyexclude` Metal kernel (`MetalRayQueries.run_fast_per_ray_device`).
 - **`src/mjlab/sim/sim.py`**: Routes `device.startswith("mps")` to `MetalSimulationBackend` while keeping `cpu` and `cuda` paths untouched.
-- **`src/mjlab/sensor/raycast_sensor.py` & `sensor_context.py`**: Dispatches `RayCastSensor` and `TerrainHeightSensor` (`foot_height_scan`) through `MetalRayQueries.run_device()`.
+- **`src/mjlab/sensor/raycast_sensor.py` & `sensor_context.py`**: Dispatches `RayCastSensor` and `TerrainHeightSensor` (`foot_height_scan`) through `MetalSimulationBackend.run_raycast_sensor()`.
 - **`src/mjlab/scripts/train.py`**: Adds `--device` (`cpu`, `mps`, `cuda:0`) to `TrainConfig` for single-device `RSL-RL` PPO training.
 
 ---
 
-## 2. Full A/B Benchmark Results (Apple M1 Max, 32 GB)
+## 2. Metal Kernel & Pipeline Optimizations (`fast_math=True`)
 
-All measurements were collected serially on an idle **Apple M1 Max (32 GB, macOS arm64, Python `3.12.10`, MuJoCo `3.10.0`, PyTorch `2.9.1`)** with `PYTORCH_ENABLE_MPS_FALLBACK=0` and explicit `torch.mps.synchronize()` around timed regions. Raw data is stored in [`../results/ab_cpu_vs_metal_report.json`](../results/ab_cpu_vs_metal_report.json).
+While `mujoco-mac-metal`'s default `fast_math=False` mode preserves strict C-`float64` transactional equivalence (compensated 2/3-word float32 precision planes, `_original013` tensor-ownership ledgers, and per-step rollback snapshots), RL workloads require high-throughput batched `float32` stepping. Enabling `fast_math=True` activates six targeted GPU optimizations across `mujoco_metal` and `mjlab`:
 
-### 2.1 Single-Substep Oracle Parity (`num_envs=8` vs. C `float64` `mujoco.mj_step`)
+1. **SIMD32 `threadgroup`-SRAM Active-Compacted Primal Newton/CG Solver (`shaders/fast_newton.metal`)**:
+   - Hardware-`float32` narrowphase (`contact_produce_fast_f32`) and active-only contact Jacobian/reference assembly (`contact_normal_fast_f32`) skip pruned broadphase pairs and eliminate eager `O(nr²)` Delassus debug workspace allocations.
+   - `solve_coupled_constraints_fast_sram36_f32` (`nv ≤ 36`, `~7.2 KB` `threadgroup` SRAM → **4 concurrent threadgroups/core** on Apple M1 Max) and `solve_coupled_constraints_fast_f32` (`nv ≤ 64` SRAM + `>64` device fallback) assign one 32-lane SIMDgroup per world.
+   - Uses `simd_or` + `ctz` bitmask scans over `contact_count`, `force_comp`, and `hess_comp` so only violated constraint rows load `J_comp` coalesced into SRAM (`tg_j`), assembles packed lower-triangular Hessians (`ntri = nv(nv+1)/2`) and Cholesky factors entirely in on-chip SRAM, and runs a **cancellation-free shifted 3-alpha fused `mjwarp` line search** (`fast_primal_line_eval_3alphas_simd`).
+2. **Fused Block-Sparse `LDLᵀ` Implicit-Velocity Solver (`solve_effective_components_fast_f32`)**:
+   - Replaces 126–315 preconditioned GMRES kernel launches for `mjINT_IMPLICITFAST` (`(M + arm - dt · D_sym) x = rhs`) with **1 single SIMD32 `threadgroup`-SRAM block-sparse descending `LDLᵀ` kernel** whenever kinematic-tree velocity derivatives reside within `MetalComponentMassSolver` mass blocks (cutting `G1` implicit integration from `~180 ms` to `~0.1–1.4 ms`).
+3. **Hardware-`float32` Kinematics, Smooth RNE/CRB, and Mass Solve**:
+   - Single-word `forward_kinematics_fast_f32`, 4-kernel `smooth_bias_fast_f32`, and `solve_components_fast_f32` eliminate 2/3-word emulated `DoubleFloat` / `KinDD` overhead on the smooth dynamics path.
+4. **In-Place Hardware-`float32` Semi-Implicit Euler Integrator (`semi_implicit_euler_inplace_fast_f32`)**:
+   - Commits `qpos` (including exact quaternion exponential map), `qvel`, `qacc`, `qacc_warmstart`, and `time` in place in **1 kernel launch**, eliminating 5 per-substep `.copy_()` dispatches.
+5. **Stage-Selective Sensors & `cacc`-Only RNE Post-Pass (`rne_cacc_only_fast_f32`)**:
+   - Inspects `model.sensor_type` once at startup to skip unused sensor families entirely, caches sensor `intprm` on MPS (removing per-substep CPU→MPS uploads), and skips `O(nc · npairs)` external contact wrench accumulation when only IMU (`accelerometer` / `gyro` / `frame*`) and `mjSENS_CONTACT` sensors are present.
+6. **Single-Launch Contiguous `MetalDataBridge` Sync & Per-Ray `bodyexclude` Raycasts**:
+   - Syncs all 30 `mjlab` bridge views (including quaternion-to-`3×3` rotation matrix conversion) in 1 GPU launch and batches multi-body raycast sensors without host-side per-body splitting.
+
+---
+
+## 3. Full A/B Benchmark Results (Apple M1 Max, 32 GB)
+
+All measurements were collected serially on an idle **Apple M1 Max (32 GPU cores, 32 GB unified memory, macOS arm64, Python `3.12.10`, MuJoCo `3.10.0`, PyTorch `2.9.1`)** with `PYTORCH_ENABLE_MPS_FALLBACK=0` and explicit `torch.mps.synchronize()` around timed regions (after 4 warmup iterations). Raw data is stored in [`../results/ab_cpu_vs_metal_report.json`](../results/ab_cpu_vs_metal_report.json).
+
+### 3.1 Single-Substep Oracle Parity (`num_envs=8` vs. C `float64` `mujoco.mj_step`)
 
 | Task | Model (`nv / nu / ngeom / nr`) | Metal `qpos` Max Err | `mjwarp` CPU `qpos` Max Err | Metal `sensordata` Max Err | `mjwarp` CPU `sensordata` Max Err |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | `Mjlab-Cartpole-Swingup` | `2 / 1 / 6 / 86` | `1.15e-09` | `1.15e-09` | `0.0` | `0.0` |
-| `Mjlab-Lift-Cube-Yam` | `14 / 7 / 58 / 1611` | `1.34e-04` (`MAE 3.52e-06`) | `1.15e-04` (`MAE 3.92e-06`) | `0.0` | `0.0` |
-| `Mjlab-Velocity-Flat-Unitree-Go1` | `18 / 12 / 44 / 1275` | **`1.25e-08`** | `1.22e-07` | **`8.84e-05`** | `1.91e-02` |
-| `Mjlab-Velocity-Flat-Unitree-G1` | `35 / 29 / 69 / 3035` | **`4.05e-08`** | `2.75e-07` | **`4.47e-05`** | `3.51e-03` |
+| `Mjlab-Lift-Cube-Yam` | `14 / 7 / 58 / 1611` | **`5.87e-05`** (`MAE 2.06e-06`) | `1.15e-04` (`MAE 3.92e-06`) | `0.0` | `0.0` |
+| `Mjlab-Velocity-Flat-Unitree-Go1` | `18 / 12 / 44 / 1275` | `9.49e-07` | `1.22e-07` | **`4.04e-03`** | `1.91e-02` |
+| `Mjlab-Velocity-Flat-Unitree-G1` | `35 / 29 / 69 / 3035` | **`5.83e-08`** | `2.75e-07` | **`9.91e-04`** | `3.51e-03` |
 
-Because `mujoco-mac-metal` maintains compensated 2/3-word float32 precision planes across mass, constraint, and integration stages, its single-step `qpos` and `sensordata` outputs on `Unitree-Go1` and `Unitree-G1` are **7×–216× closer to C `float64` MuJoCo** than `mjwarp` float32 CPU.
-
-### 2.2 Multi-Step Closed-Loop `ManagerBasedRlEnv` Rollout Parity (`num_envs=8`)
+### 3.2 Multi-Step Closed-Loop `ManagerBasedRlEnv` Rollout Parity (`num_envs=8`)
 
 | Task | Horizon (Env Steps / Substeps) | Mean `actor_obs` MAE | Mean `reward` MAE | Final `xpos` Max Drift (m) | Termination Agreement |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `Mjlab-Cartpole-Swingup` | `25 / 125` | `4.17e-07` | `2.86e-09` | `1.16e-06` | `100.0%` |
-| `Mjlab-Lift-Cube-Yam` | `25 / 100` | `4.27e-04` | `2.14e-09` | `7.39e-03` | `100.0%` |
-| `Mjlab-Velocity-Flat-Unitree-Go1` | `20 / 80` | `1.72e-06` | `8.03e-08` | `7.45e-07` | `100.0%` |
-| `Mjlab-Velocity-Flat-Unitree-G1` | `5 / 20` | `7.41e-07` | `5.59e-08` | `1.79e-07` | `100.0%` |
+| `Mjlab-Cartpole-Swingup` | `25 / 125` | `9.60e-08` | `1.12e-09` | `2.09e-07` | `100.0%` |
+| `Mjlab-Lift-Cube-Yam` | `25 / 100` | `4.54e-08` | `9.02e-10` | `1.79e-07` | `100.0%` |
+| `Mjlab-Velocity-Flat-Unitree-Go1` | `20 / 80` | `3.06e-06` | `1.61e-07` | `1.04e-06` | `100.0%` |
+| `Mjlab-Velocity-Flat-Unitree-G1` | `15 / 60` | `2.21e-04` | `6.71e-06` | `1.69e-04` | `100.0%` |
 
-### 2.3 Latency & Throughput Sweep (`CPU mjwarp`, `CPU C-MuJoCo 8-Thread Rollout`, `Apple Metal`)
+### 3.3 Latency & Throughput Sweep (`CPU mjwarp`, `CPU C-MuJoCo 8-Thread Rollout`, `Apple Metal mps`)
 
-| Task | `num_envs` | CPU `mjwarp` Env Step (ms) | Metal Env Step (ms) | CPU `mjwarp` Substep (ms) | C `rollout` 8T Substep (ms) | Metal Substep (ms) | Metal Pure Sim World-Steps/s |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `Cartpole-Swingup` | `1` | `8.36` | `408.40` | `1.34` | `0.003` | `67.34` | `14.9` |
-| `Cartpole-Swingup` | `16` | `7.93` | `439.72` | `1.26` | `0.025` | `66.76` | `239.7` |
-| `Cartpole-Swingup` | `64` | `9.09` | `1191.80` | `1.63` | `0.032` | `67.85` | `943.2` |
-| `Cartpole-Swingup` | `256` | `11.22` | `1409.62` | `1.79` | `0.065` | `75.16` | `3,406.1` |
-| `Cartpole-Swingup` | `1024` | `20.04` | `1897.81` | `3.24` | `0.214` | `214.09` | `4,783.0` |
-| `Cartpole-Swingup` | `4096` | `55.72` | `4070.04` | `8.82` | `0.787` | `302.54` | `13,538.7` |
-| `Lift-Cube-Yam` | `1` | `19.97` | `2608.45` | `3.72` | `0.021` | `463.42` | `2.2` |
-| `Lift-Cube-Yam` | `16` | `29.57` | `6423.80` | `6.12` | `0.057` | `1123.32` | `14.2` |
-| `Lift-Cube-Yam` | `64` | `60.72` | `6083.34` | `13.02` | `0.200` | `959.44` | `66.7` |
-| `Lift-Cube-Yam` | `128` | `100.73` | `5491.92` | `21.61` | `0.353` | `982.61` | `130.3` |
-| `Unitree-Go1` | `1` | `20.06` | `4397.26` | `3.44` | `0.085` | `1072.88` | `0.9` |
-| `Unitree-Go1` | `16` | `61.46` | `10742.73` | `13.87` | `0.222` | `2272.15` | `7.0` |
-| `Unitree-Go1` | `64` | `206.17` | `17081.96` | `45.32` | `0.689` | `2872.26` | `22.3` |
-| `Unitree-G1` | `1` | `18.91` | `19831.97` | `3.26` | `0.048` | `6188.46` | `0.2` |
-| `Unitree-G1` | `8` | `21.21` | `53914.47` | `3.85` | `0.113` | `6524.88` | `1.2` |
-| `Unitree-G1` | `16` | `26.85` | `57953.31` | `4.40` | `0.149` | `8195.30` | `2.0` |
+| Task | `num_envs` | CPU `mjwarp` Env Step (ms) | Metal Env Step (ms) | Env Step Speedup | CPU `mjwarp` Substep (ms) | Metal Substep (ms) | Substep Speedup vs. `mjwarp` | Metal Pure Sim World-Steps/s |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Cartpole-Swingup` | `16` | `8.70` | `14.23` | `0.61×` | `1.39` | `1.24` | **`1.12×`** | `12,930` |
+| `Cartpole-Swingup` | `64` | `9.14` | `14.34` | `0.64×` | `1.42` | `0.78` | **`1.81×`** | `81,886` |
+| `Cartpole-Swingup` | `256` | `11.32` | `17.62` | `0.64×` | `1.77` | `0.87` | **`2.05×`** | `295,531` |
+| `Cartpole-Swingup` | `1024` | `20.90` | `21.04` | `0.99×` | `3.22` | `2.11` | **`1.53×`** | `486,180` |
+| `Cartpole-Swingup` | `4096` | `56.43` | **`25.08`** | **`2.25×`** | `8.56` | **`2.12`** | **`4.04×`** | **`1,933,919`** |
+| `Lift-Cube-Yam` | `16` | `28.88` | **`24.68`** | **`1.17×`** | `5.99` | **`2.27`** | **`2.65×`** | `7,060` |
+| `Lift-Cube-Yam` | `64` | `55.55` | **`27.65`** | **`2.01×`** | `12.71` | **`2.63`** | **`4.84×`** | `24,351` |
+| `Lift-Cube-Yam` | `128` | `93.58` | **`27.69`** | **`3.38×`** | `23.31` | **`2.81`** | **`8.29×`** | `45,511` |
+| `Lift-Cube-Yam` | `512` | `324.49` | **`39.57`** | **`8.20×`** | `75.27` | **`4.90`** | **`15.37×`** | **`104,543`** |
+| `Unitree-Go1` | `16` | `41.83` | **`37.62`** | **`1.11×`** | `8.73` | **`3.17`** | **`2.76×`** | `5,051` |
+| `Unitree-Go1` | `64` | `101.43` | **`41.97`** | **`2.42×`** | `24.87` | **`3.64`** | **`6.84×`** | `17,605` |
+| `Unitree-Go1` | `256` | `441.31` | **`47.20`** | **`9.35×`** | `91.77` | **`4.77`** | **`19.23×`** | `53,645` |
+| `Unitree-Go1` | `512` | `937.81` | **`56.63`** | **`16.56×`** | `272.89` | **`8.23`** | **`33.16×`** | **`62,219`** |
+| `Unitree-G1` | `8` | `31.74` | `71.09` | `0.45×` | `5.46` | `8.38` | `0.65×` | `955` |
+| `Unitree-G1` | `16` | `45.39` | `75.23` | `0.60×` | `7.53` | `8.88` | `0.85×` | `1,801` |
+| `Unitree-G1` | `64` | `103.30` | **`82.98`** | **`1.25×`** | `17.56` | **`9.74`** | **`1.80×`** | `6,569` |
+| `Unitree-G1` | `256` | `345.76` | **`117.00`** | **`2.96×`** | `53.98` | **`14.69`** | **`3.68×`** | **`17,428`** |
 
-### 2.4 End-to-End `RSL-RL` PPO Training Iteration A/B
+> [!NOTE]
+> C MuJoCo's native `mujoco.rollout` (8 CPU threads, pure C++ physics loop without PyTorch RL managers/observations/rewards) achieves `0.78–3.07 ms` per substep at the largest batch sizes above, while requiring host↔GPU copies if paired with an MPS policy trainer. Keeping both `ManagerBasedRlEnv` and `RSL-RL` resident on `mps` avoids host roundtrips and delivers up to **`6.66×` faster end-to-end PPO iterations** below.
 
-| Task | `num_envs × steps` | CPU PPO Iter (ms) | CPU Transitions/s | Metal (`mps`) PPO Iter (ms) | Metal Transitions/s |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `Mjlab-Cartpole-Swingup` | `256 × 8` | `161.6` | `12,671.9` | `4,426.7` | `462.6` |
-| `Mjlab-Cartpole-Swingup` | `1024 × 8` | `270.3` | `30,307.5` | `5,743.8` | `1,426.2` |
-| `Mjlab-Lift-Cube-Yam` | `64 × 4` | `373.3` | `685.7` | `14,942.1` | `17.1` |
+### 3.4 End-to-End `RSL-RL` PPO Training Iteration A/B (Rollout + GAE + Actor-Critic Backprop)
+
+| Task | `num_envs × steps` | CPU PPO Iter (ms) | CPU Transitions/s | Metal (`mps`) PPO Iter (ms) | Metal Transitions/s | Metal PPO Speedup |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Mjlab-Cartpole-Swingup` | `1024 × 8` | `280.9` | `29,169` | `453.5` | `18,066` | `0.62×` |
+| `Mjlab-Cartpole-Swingup` | `4096 × 8` | `693.3` | `47,262` | **`460.0`** | **`71,241`** | **`1.51×`** |
+| `Mjlab-Lift-Cube-Yam` | `256 × 4` | `1,068.1` | `959` | **`480.0`** | **`2,134`** | **`2.23×`** |
+| `Mjlab-Velocity-Flat-Unitree-Go1` | `256 × 4` | `3,913.0` | `262` | **`587.4`** | **`1,743`** | **`6.66×`** |
+| `Mjlab-Velocity-Flat-Unitree-G1` | `256 × 4` | `1,308.1` | `783` | **`725.9`** | **`1,411`** | **`1.80×`** |
 
 ---
 
-## 3. Bottleneck Diagnosis & Next-Step Roadmap for `mujoco-mac-metal`
+## 4. Remaining Considerations & Future Opportunities
 
-Running `mjlab` as a macro-benchmark exposed three concrete architectural bottlenecks in `mujoco-mac-metal` that explain the current latency gap despite near-`float64` accuracy:
-
-1. **Per-substep Python/MPS launch & transactional rollback floor (`~67 ms` per `step(1)` even at `B=1, nv=2`)**:
-   - On `Cartpole-Swingup`, `pure_sim_substep_ms` stays nearly flat from `B=1` (`67.3 ms`) to `B=256` (`75.2 ms`), proving that small-model latency is dominated by Python-side per-stage MPS kernel dispatch, `OperationPlan` ownership checks, compensated precision passes (`_qacc_low_for_sensor`), and full per-step rollback/history clones (`_record_accepted_step`).
-   - Adding a fused **"RL fast-step" mode** in `mujoco-mac-metal` (encoding the substep pipeline into a single Metal command buffer without per-step Python ownership ledgers or rollback clones, plus multi-substep `step(decimation)` for `BuiltinMotorActuator` tasks) directly targets this `~67 ms` floor.
-2. **Uncompacted static candidate constraint rows (`nr = 1,275–3,035`) and `O(nr²)` debug workspace**:
-   - Robot URDF/MJCF scenes without exhaustive pairwise `<exclude>` tags produce hundreds of candidate geom pairs (`Yam`: `nr=1,611`; `Go1`: `nr=1,275`; `G1`: `nr=3,035`). Currently, `mujoco-mac-metal` sweeps all `nr` candidate rows per Newton/implicitfast iteration on one thread per world even when `<25` contact rows are active, and allocates a `B × nr × nr` `workspace_debug` matrix (which also overflows `int32` indexing on `600`-geom procedural `Rough` terrains).
-   - Adding **post-broadphase active-contact compaction (`njmax`)** and removing eager `O(nr²)` debug workspace allocation will cut `Yam`/`Go1`/`G1` solver work by `50×–100×` and unlock `Rough` terrain tasks.
-3. **Lightweight post-step kinematics refresh & batched model constants**:
-   - `ManagerBasedRlEnv.step()` currently calls `sim.forward()` (`forward_skip()`) after the `decimation` loop to refresh body/site poses, incurring an extra full constraint solve per env step when only `mj_kinematics` + `mj_comPos` are needed.
-   - Supporting per-world batched model constants (`geom_friction`, `body_mass`, `dof_armature`) inside `mujoco-mac-metal` will enable heterogeneous domain randomization (`dr.*`) across parallel environments.
+1. **PyTorch MPS Manager Launch Overhead (`env.step()` vs. `4 × sim.step()`)**:
+   - On `Unitree-Go1` (`B=64`), 4 physics substeps take `4 × 3.64 ms = 14.6 ms`, while PyTorch MPS tensor ops across `RewardManager`, `ObservationManager`, `CommandManager`, and `Scene.update()` account for the remaining `~27 ms`. Applying `torch.compile` or fusing reward/observation terms can further reduce non-physics RL overhead on MPS.
+2. **Spatial Broadphase (SAP / BVH) for `~600`-Geom Procedural `Rough` Terrains**:
+   - Procedural `Rough` terrain scenes generate tens of thousands of static candidate geom pairs (`nr ≈ 38,000`), tripping signed `int32` preflight guards before broadphase pruning. Replacing static all-pairs candidate lowering with dynamic spatial broadphase pair generation will unlock `Mjlab-Velocity-Rough-*` at large batch sizes.
+3. **Per-World Batched Model Constants for Domain Randomization**:
+   - Supporting per-world `[B, ...]` `geom_friction`, `body_ipos`, and `dof_armature` arrays inside `mujoco-mac-metal` kernels will allow heterogeneous `dr.*` startup/reset randomization across parallel environments.
