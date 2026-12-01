@@ -535,10 +535,10 @@ def main() -> None:
 
   # (task_id, accuracy_env_steps, batch_sweep, is_heavy_nr)
   task_specs: list[tuple[str, int, list[int], bool]] = [
-    ("Mjlab-Cartpole-Swingup", 25, [1, 16, 64, 256, 1024, 4096], False),
-    ("Mjlab-Lift-Cube-Yam", 25, [1, 16, 64, 128], False),
-    ("Mjlab-Velocity-Flat-Unitree-Go1", 20, [1, 16, 64], True),
-    ("Mjlab-Velocity-Flat-Unitree-G1", 5, [1, 8, 16], True),
+    ("Mjlab-Cartpole-Swingup", 25, [16, 64, 256, 1024, 4096], False),
+    ("Mjlab-Lift-Cube-Yam", 25, [16, 64, 128, 512], False),
+    ("Mjlab-Velocity-Flat-Unitree-Go1", 20, [16, 64, 256, 512], False),
+    ("Mjlab-Velocity-Flat-Unitree-G1", 15, [8, 16, 64, 256], False),
   ]
 
   report: dict[str, Any] = {
@@ -599,12 +599,12 @@ def main() -> None:
       )
 
     print("\n=== PART 2: A/B LATENCY & THROUGHPUT (CPU vs APPLE METAL) ===", flush=True)
-    for task_id, _, batches, is_heavy in task_specs:
+    for task_id, _, batches, _ in task_specs:
       report["latency"][task_id] = []
       for b in batches:
-        warmup = 1 if is_heavy else 2
-        timed_env = 2 if is_heavy else (8 if b <= 256 else 5)
-        timed_sim = 4 if is_heavy else (16 if b <= 256 else 10)
+        warmup = 4
+        timed_env = 12 if b <= 128 else 6
+        timed_sim = 24 if b <= 256 else 12
         print(f"\n[Latency] {task_id} | num_envs={b} ...", flush=True)
         cpu_res = measure_latency_point(
           task_id,
@@ -662,9 +662,11 @@ def main() -> None:
 
   print("\n=== PART 3: END-TO-END RSL-RL PPO TRAINING A/B ===", flush=True)
   for ppo_task, ppo_envs, ppo_steps, ppo_iters in [
-    ("Mjlab-Cartpole-Swingup", 256, 8, 2),
-    ("Mjlab-Cartpole-Swingup", 1024, 8, 2),
-    ("Mjlab-Lift-Cube-Yam", 64, 4, 2),
+    ("Mjlab-Cartpole-Swingup", 1024, 8, 3),
+    ("Mjlab-Cartpole-Swingup", 4096, 8, 3),
+    ("Mjlab-Lift-Cube-Yam", 256, 4, 2),
+    ("Mjlab-Velocity-Flat-Unitree-Go1", 256, 4, 2),
+    ("Mjlab-Velocity-Flat-Unitree-G1", 256, 4, 2),
   ]:
     print(f"\n[PPO A/B] {ppo_task} | num_envs={ppo_envs} ...", flush=True)
     ppo_res = measure_ppo_training_ab(

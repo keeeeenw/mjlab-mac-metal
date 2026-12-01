@@ -40,6 +40,7 @@ def _strip_stochastic_terms(cfg) -> None:
     "Mjlab-Cartpole-Swingup",
     "Mjlab-Lift-Cube-Yam",
     "Mjlab-Velocity-Flat-Unitree-Go1",
+    "Mjlab-Velocity-Flat-Unitree-G1",
   ],
 )
 def test_env_cpu_vs_metal_parity(task_id: str) -> None:
